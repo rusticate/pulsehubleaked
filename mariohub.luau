@@ -150,6 +150,7 @@ xDTaraZ.Config = {
         { "2026-10-03", "Classic Mario Hub UI is back\nBetter executor support\nImproved Farming, Combat & Movement" },
     },
     UiSource = "https://raw.githubusercontent.com/xDTaraZz/Roblox-Scripts/refs/heads/main/ui.lua",
+    UiSourceFallback = "https://raw.githubusercontent.com/xDTaraZz/Roblox-Scripts/main/ui.lua",
     SaveFolder = "Murder Mystery 2",
     LoadTimeout = 10,
     AlertTries = 20,
@@ -315,8 +316,17 @@ end
 ---@return table?  UI library, nil after telling the player why
 function xDTaraZ.Util.LoadLibrary()
     local source = xDTaraZ.Util.HttpGet(Config.UiSource)
-    if not source or not source:sub(-64):find("return Library%s*$") then
+
+    if not (source and source:sub(-64):find("return Library%s*$")) then
+        source = xDTaraZ.Util.HttpGet(Config.UiSourceFallback)
+    end
+
+    if not (source and source:sub(-64):find("return Library%s*$")) then
         xDTaraZ.Util.Alert("Could not download the menu. Check your connection and run it again.")
+        return nil
+    end
+    if type(loadstring) ~= "function" then
+        xDTaraZ.Util.Alert("This executor has no loadstring. Run Mario Hub in a compatible executor.")
         return nil
     end
     local chunk, err = loadstring(source)
