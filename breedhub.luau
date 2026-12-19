@@ -253,6 +253,7 @@ return {
     AutoWallHop        = false,
     AntiAfk            = false,
     AutoRejoin         = false,
+    FriendHop          = false,
     FarmStats          = false,
     RoundLog           = false,
     RoundWebhookUrl    = "",
@@ -340,9 +341,22 @@ return {
     FarmMode           = "Normal",
     FarmDepth          = 3.5,
     FarmSpeed          = 20,
+    TeleportSpeed      = 25,
+    FastSpeed          = 24,
     FarmDelay          = 0.05,
     FlingMurdererOnFull = false,
     KillAllOnFull      = false,
+
+    -- Additional autofarm feats ported from Pulse Hub (src.luau)
+    PickUpGun          = false,
+    ShootFull          = false,
+    RespawnOnFull      = false,
+    AvoidMurderer      = false,
+    AutoRejoinOnKick   = false,
+    FarmWebhookUrl     = "",
+    FarmWebhookEvery   = 10,
+    FarmWebhookKick    = false,
+    FarmWebhookOn      = false,
 }
 end
 
@@ -6984,6 +6998,7 @@ local FarmStats = import("features/FarmStats")
 local Roles    = import("core/Roles")
 local Melee    = import("features/Melee")
 local Fling    = import("features/Fling")
+local Weapons  = import("core/Weapons")
 
 local CS           = Services.CollectionService
 local RunService   = Services.RunService
@@ -7016,10 +7031,30 @@ end
 
 Farm.GlideTo = glideTo
 
-Farm.Modes = { "Normal", "Underground" }
+Farm.Modes = { "Normal", "Underground", "Teleport", "Fast" }
 
 local function underground()
     return State.FarmMode == "Underground"
+end
+
+local function teleportMode()
+    return State.FarmMode == "Teleport"
+end
+
+local function fastMode()
+    return State.FarmMode == "Fast"
+end
+
+local function tpSpeed()
+    local s = State.TeleportSpeed
+    if type(s) ~= "number" or s <= 0 then s = 25 end
+    return s
+end
+
+local function fastSpeed()
+    local s = State.FastSpeed
+    if type(s) ~= "number" or s <= 0 then s = 24 end
+    return s
 end
 
 local function depth()
@@ -7254,13 +7289,45 @@ local function farmStep()
     end)
 
     for _, coin in ipairs(coins) do
-        if not State.AutoFarmCoins or underground() then break end
+        if not State.AutoFarmCoins then break end
+        if underground() or teleportMode() then break end
         if coin.Parent and not coin:GetAttribute("Collected") then
-            glideTo(coin.Position)
-            task.wait(State.FarmDelay or 0.05)
+            if fastMode() then
+                glideTo(coin.Position)
+                task.wait(math.max(State.FarmDelay or 0.02, 0.01))
+            else
+                glideTo(coin.Position)
+                task.wait(State.FarmDelay or 0.05)
+            end
         end
     end
 end
+
+local function tpStep()
+    if not State.AutoFarmCoins then return end
+
+    local hrp = Util.HRP()
+    if not hrp then return end
+
+    local coins = liveCoins()
+    if #coins == 0 then return end
+
+    table.sort(coins, function(a, b)
+        return (a.Position - hrp.Position).Magnitude < (b.Position - hrp.Position).Magnitude
+    end)
+
+    for _, coin in ipairs(coins) do
+        if not State.AutoFarmCoins then break end
+        if not teleportMode() then break end
+        if coin.Parent and not coin:GetAttribute("Collected") then
+            hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+            hrp.CFrame = CFrame.new(coin.Position + Vector3.new(0, 3, 0))
+            task.wait(math.max(State.FarmDelay or 0.05, 0.02))
+        end
+    end
+end
+
+Farm.TPStep = tpStep
 
 local function inRound()
     return under.map ~= nil and under.map.Parent ~= nil and Util.Alive()
@@ -7274,6 +7341,9 @@ function Farm.SetAutoFarm(on)
         if underground() then
             under.map, under.target = nil, nil
             Util.Loop("autofarm", function() return 0.1 end, underStep)
+        elseif teleportMode() then
+            Util.Noclip("farmtp", true)
+            Util.Loop("autofarm", function() return 0.08 end, tpStep)
         else
             Util.Noclip("farm", true)
             Util.Loop("autofarm", function() return 0.2 end, farmStep)
@@ -7284,6 +7354,7 @@ function Farm.SetAutoFarm(on)
 
         Util.CancelGlide()
         Util.Noclip("farm", false)
+        Util.Noclip("farmtp", false)
         if under.bodied or under.tween then
             local home = inRound()
             cancelTween()
@@ -7326,6 +7397,43 @@ local function onBagFull(bagName)
             Util.Notify("Bag Full", "Kill All skipped -- you are not the murderer.")
         end
     end
+
+    if State.PickUpGun then
+        local gun = Weapons.Gun()
+        if gun then
+            Weapons.Equip(gun)
+        else
+            Util.Notify("Bag Full", "No gun to pick up.")
+        end
+    end
+
+    if State.ShootFull then
+        local murderer = Roles.Murderer()
+        local gun = Weapons.Gun()
+        if murderer and gun then
+            Weapons.Equip(gun)
+            Weapons.ShootAt(murderer.Character and murderer.Character:FindFirstChild("HumanoidRootPart"))
+        end
+    end
+
+    if State.RespawnOnFull then
+        local char = Util.Character()
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Health > 0 then
+            hum.Health = 0
+        end
+    end
+
+    if State.AvoidMurderer then
+        local murderer = Roles.Murderer()
+        local hrp = Util.HRP()
+        if murderer and hrp then
+            local mhrp = murderer.Character and murderer.Character:FindFirstChild("HumanoidRootPart")
+            if mhrp and (mhrp.Position - hrp.Position).Magnitude < 25 then
+                hrp.AssemblyLinearVelocity = Vector3.new(0, 50, 0)
+            end
+        end
+    end
 end
 
 function Farm.HookBag()
@@ -7347,8 +7455,83 @@ function Farm.UnhookBag()
     Util.Unbind("bagwatch")
 end
 
+-- Webhook farm reporting (ported from Pulse Hub / src.luau)
+local FarmWebhook = {}
+
+local function farmWebhookUrl()
+    local u = State.FarmWebhookUrl
+    if type(u) == "string" and u ~= "" then return u end
+    return State.WebhookUrl
+end
+
+local function commafy(n)
+    local s = tostring(math.floor(tonumber(n) or 0))
+    local out
+    repeat
+        out = s
+        s = s:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+    until s == out
+    return s
+end
+
+function FarmWebhook.valid(url)
+    return type(url) == "string" and url:match("^https://") ~= nil
+end
+
+function FarmWebhook.send(kind, reason)
+    local url = farmWebhookUrl()
+    if not FarmWebhook.valid(url) then return false, "no url" end
+    local Webhook = import("core/Webhook")
+    if type(Webhook.Post) ~= "function" then return false, "no webhook module" end
+
+    local snap = FarmStats and FarmStats.Snapshot and FarmStats.Snapshot() or { total = 0, perHour = 0, seconds = 0, rounds = 0, bag = "--" }
+    local embed = {
+        title = kind == "test" and "Webhook Connected" or "Auto Farm Report",
+        color = 16104778,
+        description = string.format("**Player** `%s`\n**Server** `%s`", tostring(Services.LocalPlayer and Services.LocalPlayer.Name or "?"), tostring(game.JobId):sub(1, 8)),
+        fields = {
+            { name = "Coins Farmed", value = commafy(snap.total), inline = true },
+            { name = "Coins / Hour", value = commafy(snap.perHour), inline = true },
+            { name = "Rounds", value = tostring(snap.rounds), inline = true },
+            { name = "Status", value = kind == "test" and "Test" or (reason or "Farming"), inline = true },
+            { name = "Runtime", value = string.format("%ds", math.floor(snap.seconds)), inline = true },
+            { name = "Bag", value = tostring(snap.bag), inline = true },
+        },
+        footer = { text = "BREED HUB", icon_url = "" },
+        timestamp = DateTime and DateTime.now():ToIsoDate() or nil,
+    }
+    local ok, err = pcall(function()
+        return Webhook.Post(url, { username = "BREED HUB", embeds = { embed } })
+    end)
+    if not ok then return false, tostring(err) end
+    return true
+end
+
+function FarmWebhook.step()
+    if not State.AutoFarmCoins or not State.FarmWebhookOn then return end
+    local url = farmWebhookUrl()
+    if not FarmWebhook.valid(url) then return end
+    local now = os.clock()
+    local every = type(State.FarmWebhookEvery) == "number" and State.FarmWebhookEvery or 10
+    if not FarmWebhook._lastSent then FarmWebhook._lastSent = now end
+    if now - FarmWebhook._lastSent < every * 60 then return end
+    FarmWebhook._lastSent = now
+    pcall(function() FarmWebhook.send("report") end)
+end
+
+function FarmWebhook.onKick(reason)
+    if not State.FarmWebhookKick then return end
+    local url = farmWebhookUrl()
+    if not FarmWebhook.valid(url) then return end
+    pcall(function() FarmWebhook.send("kick", reason or "Connection lost") end)
+end
+
+Farm.Webhook = FarmWebhook
+
 return Farm
 end
+
+
 
 __modules["features/Character"] = function(import)
 
@@ -12079,6 +12262,128 @@ end
 
 Session.Rejoin = rejoin
 
+local hopping = false
+
+-- Try to get this hub's own source so we can re-run it after a teleport.
+-- 1) A loader can set getgenv().BreedHubSource = source before executing.
+-- 2) Otherwise, if we were executed from a file, read that file back.
+local function getOwnSource()
+    if getgenv then
+        local g = getgenv()
+        if type(g.BreedHubSource) == "string" and #g.BreedHubSource > 0 then
+            return g.BreedHubSource
+        end
+    end
+    if readfile then
+        local ok, chunk = pcall(function() return debug.info(1, "s") end)
+        if ok and type(chunk) == "string" then
+            local path = chunk:gsub("^@", "")
+            if path ~= chunk or path:find("[/\\]") then
+                local ok2, src = pcall(readfile, path)
+                if ok2 and type(src) == "string" and #src > 0 then
+                    return src
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Queue the hub to run again automatically in the server we teleport into.
+local function queueReloadAfterTeleport()
+    local q = nil
+    if getgenv then
+        local g = getgenv()
+        q = g.queue_on_teleport or g.queueonteleport
+    end
+    if not q and syn then q = syn.queue_on_teleport end
+    if not q and fluxus then q = fluxus.queue_on_teleport end
+    if not q then return false end
+
+    local src = getOwnSource()
+    if not src then return false end
+
+    local ok = pcall(function() q("task.wait(2)\n" .. src) end)
+    return ok
+end
+
+-- Hop into a different server of the same place.
+local function hopToDifferentServer()
+    if hopping then return end
+    hopping = true
+    local TP = game:GetService("TeleportService")
+    task.spawn(function()
+        local servers = nil
+        pcall(function() servers = TP:GetSortedTripleServerList(game.PlaceId) end)
+        if not servers then
+            pcall(function() servers = TP:GetServerList(game.PlaceId) end)
+        end
+
+        local best = nil
+        if servers then
+            for _, s in ipairs(servers) do
+                local id = s.Id or s.id
+                local playing = s.Playing or s.playing or 0
+                local max = s.MaxPlayers or s.maxPlayers or 0
+                if id and id ~= game.JobId and (max == 0 or playing < max) then
+                    if not best or playing < best.playing then
+                        best = { id = id, playing = playing }
+                    end
+                end
+            end
+        end
+
+        local queued = queueReloadAfterTeleport()
+
+        if best then
+            pcall(function() TP:TeleportToPlaceInstance(game.PlaceId, best.id, LP) end)
+        else
+            -- No server list available: let Roblox pick a fresh server.
+            pcall(function() TP:Teleport(game.PlaceId, LP) end)
+        end
+        if not queued then
+            Util.Notify("Friend Hop", "Hopped. Re-run the hub (or use autoexec) to keep it active.")
+        end
+        task.wait(8)
+        hopping = false
+    end)
+end
+
+Session.HopServer = hopToDifferentServer
+
+local function isFriend(player)
+    if not player or player == LP then return false end
+    local ok, res = pcall(function() return LP:IsFriendsWith(player.UserId) end)
+    return ok and res == true
+end
+
+function Session.SetFriendHop(on)
+    State.FriendHop = on
+    if not on then
+        Util.Unbind("friendhop")
+        return
+    end
+
+    Util.Bind("friendhop", Services.Players.PlayerAdded, function(player)
+        task.defer(function()
+            if not State.FriendHop then return end
+            if isFriend(player) then
+                Util.Notify("Friend Hop", "Friend " .. player.Name .. " joined -- hopping to another server...")
+                hopToDifferentServer()
+            end
+        end)
+    end)
+
+    -- Friend already in this server when the toggle turns on?
+    for _, player in ipairs(Services.Players:GetPlayers()) do
+        if isFriend(player) then
+            Util.Notify("Friend Hop", "Friend " .. player.Name .. " is here -- hopping to another server...")
+            hopToDifferentServer()
+            break
+        end
+    end
+end
+
 local function isKickPrompt(child)
     return child.Name == "ErrorPrompt"
 end
@@ -12113,6 +12418,7 @@ end
 function Session.Destroy()
     Session.SetAntiAfk(false)
     Session.SetAutoRejoin(false)
+    Session.SetFriendHop(false)
 end
 
 return Session
@@ -15127,6 +15433,8 @@ function UI.Build()
         Callback = function(v) State.FarmDelay = v end,
     })
 
+
+
     FarmTab:Section({ Title = "When The Bag Is Full" })
 
     FarmTab:Toggle({
@@ -15203,6 +15511,119 @@ function UI.Build()
         Desc = "Rejoins if you get kicked or disconnected. Put BREED HUB in autoexec so it loads back up.",
         Value = false,
         Callback = function(v) Session.SetAutoRejoin(v) end,
+    })
+
+    FarmTab:Toggle({
+        Title = "Friend Hop",
+        Desc = "If a Roblox friend joins your server, hop to a different MM2 server automatically.",
+        Value = false,
+        Callback = function(v) Session.SetFriendHop(v) end,
+    })
+
+    FarmTab:Toggle({
+        Title = "Auto Rejoin On Kick",
+        Desc = "Rejoins automatically when the farm webhook disconnect alert fires.",
+        Value = false,
+        Callback = function(v) State.AutoRejoinOnKick = v end,
+    })
+
+    FarmTab:Section({ Title = "Farm Methods" })
+
+    FarmTab:Slider({
+        Title = "Teleport Speed",
+        Desc = "Delay between teleports in Teleport mode (lower = faster).",
+        Value = { Min = 1, Max = 60, Default = 25 },
+        Step = 1,
+        Callback = function(v) State.TeleportSpeed = v end,
+    })
+
+    FarmTab:Slider({
+        Title = "Fast Speed Multiplier",
+        Desc = "Delay between pickups in Fast mode (lower = faster).",
+        Value = { Min = 1, Max = 60, Default = 24 },
+        Step = 1,
+        Callback = function(v) State.FastSpeed = v end,
+    })
+
+    FarmTab:Section({ Title = "Bag Full Actions" })
+
+    FarmTab:Toggle({
+        Title = "Pick Up Gun",
+        Desc = "When the bag fills, equip a dropped gun if one is nearby.",
+        Value = false,
+        Callback = function(v) State.PickUpGun = v end,
+    })
+
+    FarmTab:Toggle({
+        Title = "Shoot Murderer On Full",
+        Desc = "When the bag fills, shoot the murderer if you have a gun.",
+        Value = false,
+        Callback = function(v) State.ShootFull = v end,
+    })
+
+    FarmTab:Toggle({
+        Title = "Auto-Respawn On Full",
+        Desc = "When the bag fills, respawn your character (drops the bag and resets position).",
+        Value = false,
+        Callback = function(v) State.RespawnOnFull = v end,
+    })
+
+    FarmTab:Toggle({
+        Title = "Avoid Murderer",
+        Desc = "When the bag fills, hop away if the murderer is nearby.",
+        Value = false,
+        Callback = function(v) State.AvoidMurderer = v end,
+    })
+
+    FarmTab:Section({ Title = "Farm Webhook" })
+
+    FarmTab:Input({
+        Title = "Farm Webhook URL",
+        Placeholder = "https://discord.com/api/webhooks/...",
+        Value = "",
+        Callback = function(v) State.FarmWebhookUrl = v end,
+    })
+
+    FarmTab:Slider({
+        Title = "Report Every (min)",
+        Desc = "How often to post a farm session report to the webhook.",
+        Value = { Min = 1, Max = 60, Default = 10 },
+        Step = 1,
+        Callback = function(v) State.FarmWebhookEvery = v end,
+    })
+
+    FarmTab:Toggle({
+        Title = "Disconnect Alert",
+        Desc = "Post to the webhook when you are kicked or disconnected while farming.",
+        Value = false,
+        Callback = function(v) State.FarmWebhookKick = v end,
+    })
+
+    FarmTab:Toggle({
+        Title = "Farm Webhook",
+        Desc = "Send periodic farm session reports to the webhook.",
+        Value = false,
+        Callback = function(v)
+            State.FarmWebhookOn = v
+            if v then
+                Util.Loop("farmwebhook", function() return 60 end, function()
+                    pcall(function() Farm.Webhook.step() end)
+                end)
+            else
+                Util.Unbind("farmwebhook")
+            end
+        end,
+    })
+
+    FarmTab:Button({
+        Title = "Send Test Report",
+        Desc = "Posts a test farm report to the webhook now.",
+        Callback = function()
+            task.spawn(function()
+                local ok, err = Farm.Webhook.send("test")
+                Util.Notify("Farm Webhook", ok and "Sent." or ("Failed: " .. tostring(err)))
+            end)
+        end,
     })
 
     local CharTab = makeTab("Character", "wind", STEEL)
@@ -15801,6 +16222,8 @@ function UI.Build()
 
     Keybinds.Start()
 
+
+
     local Settings = makeTab("Config", "save", SMOKE)
 
     Settings:Section({ Title = "Theme" })
@@ -15972,6 +16395,11 @@ function UI.Build()
         Boxes.SetAuto(State.AutoBox)
         Crafting.SetAutoCraft(State.AutoCraft)
         Farm.SetAutoFarm(State.AutoFarmCoins)
+        if State.FarmWebhookOn then
+            Util.Loop("farmwebhook", function() return 60 end, function()
+                pcall(function() Farm.Webhook.step() end)
+            end)
+        end
         Char.SetSpeed(State.SpeedEnabled)
         Char.SetJump(State.JumpEnabled)
         Char.SetFly(State.Fly)
@@ -15990,6 +16418,7 @@ function UI.Build()
             ["Anti Fling"] = "AntiFling",
             ["Anti Stab"] = "AntiStab",
             ["Anti Trap"] = "AntiTrap",
+            ["Avoid Murderer"] = "AvoidMurderer",
             ["Auto Craft"] = "AutoCraft",
             ["Auto Craft Materials"] = "CraftMaterials",
             ["Auto Dodge Bullets"] = "BulletDodge",
@@ -15997,6 +16426,9 @@ function UI.Build()
             ["Auto Farm Coins"] = "AutoFarmCoins",
             ["Auto Ghost"] = "AutoGhost",
             ["Auto Grab Dropped Gun"] = "AutoGrabGun",
+            ["Auto Rejoin"] = "AutoRejoin",
+            ["Friend Hop"] = "FriendHop",
+            ["Auto Rejoin On Kick"] = "AutoRejoinOnKick",
             ["Gun Aura"] = "GunAura",
             ["Auto Kill All"] = "AutoKillAll",
             ["Auto Kill Murderer"] = "AutoKillMurderer",
@@ -16029,6 +16461,7 @@ function UI.Build()
             ["FPS Counter"] = "FpsCounter",
             ["Fake Gun Detector"] = "FakeGunDetector",
             ["Farm Stats"] = "FarmStats",
+            ["Farm Webhook"] = "FarmWebhookOn",
             ["Fling Murderer"] = "FlingMurdererOnFull",
             ["Fly"] = "Fly",
             ["Force Touch"] = "HitboxForceTouch",
@@ -16057,14 +16490,17 @@ function UI.Build()
             ["Notify On Keybind"] = "KeybindNotify",
             ["Only While Holding Gun"] = "TriggerNeedsEquip",
             ["Performance Mode"] = "PerformanceMode",
+            ["Pick Up Gun"] = "PickUpGun",
             ["Play Opening Animation"] = "BoxAnimation",
             ["Random Jumps"] = "BulletJump",
+            ["Respawn On Full"] = "RespawnOnFull",
             ["Return After Shot"] = "KillMurdererReturn",
             ["Show Counter"] = "ShowCounter",
             ["Show Distance"] = "EspDistance",
             ["Show Equipped Skins"] = "EspSkins",
             ["Show FOV Circle"] = "TriggerShowFov",
             ["Show Floating Buttons"] = "ShowFloatingButtons",
+            ["Shoot Murderer On Full"] = "ShootFull",
             ["Show Hitboxes"] = "HitboxVisible",
             ["Show Names & Roles"] = "EspNames",
             ["Show Path Ahead"] = "KnifeTrailPath",
@@ -16130,6 +16566,13 @@ function UI.Unload()
     State.AutoGhost = false
     State.AntiFling = false
     State.AntiStab = false
+    State.AutoRejoinOnKick = false
+    State.FriendHop = false
+    State.PickUpGun = false
+    State.ShootFull = false
+    State.RespawnOnFull = false
+    State.AvoidMurderer = false
+    State.FarmWebhookOn = false
 
     Melee.StopKillAll()
     Fling.Stop()
@@ -16170,6 +16613,8 @@ function UI.Unload()
     Keybinds.Destroy()
     Toast.Destroy()
     Util.Unbind("questcards")
+    Util.Unbind("farmwebhook")
+    Util.Unbind("autofarm")
     Assassin.Destroy()
     Util.UnbindAll()
 end
