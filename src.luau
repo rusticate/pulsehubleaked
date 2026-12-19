@@ -66,7 +66,7 @@ function FovSettings.formatSize(environment, value)
 	local numeric = environment.tonumber(value)
 
 	if numeric and numeric >= 1500 then
-		return "в€ћ"
+		return "∞"
 	end
 
 	numeric = environment.tonumber(value) or 0
@@ -143,8 +143,9 @@ function Layout.create()
 				{key = "Auras", label = "Auras", Columns = 1},
 				{key = "Skins", label = "Skins", Columns = 1},
 			}},
-			{name = "Farm", icon = "coins", group = "Economy", desc = "Auto farm, session stats and trading", subs = {
+			{name = "Farm", icon = "coins", group = "Economy", desc = "Auto farm, Christmas 2026 event and trading", subs = {
 				{key = "Coin", label = "Coin"},
+				{key = "Event", label = "Event"},
 				{key = "Role", label = "Role"},
 				{key = "Boxes", label = "Boxes"},
 				{key = "Webhook", label = "Webhook"},
@@ -176,6 +177,7 @@ function Layout.create()
 		},
 		map = {
 			["Auto Farm/*"] = {"Farm"},
+			["Auto Farm/Event:*"] = {"Farm", "Event"},
 			["Auto Farm/Boxes:*"] = {"Farm", "Boxes"},
 			["Auto Farm/Role:*"] = {"Farm", "Role"},
 			["Auto Farm/Webhook:*"] = {"Farm", "Webhook"},
@@ -261,6 +263,9 @@ function Layout.create()
 		["Emotes"] = "sticker",
 		["Energy"] = "zap",
 		["Equip Toy"] = "toy-brick",
+		["Event"] = "snowflake",
+		["Christmas 2026"] = "snowflake",
+		["Christmas Visuals"] = "gift",
 		["Extras"] = "puzzle",
 		["Fake Items"] = "package",
 		["Farm"] = "coins",
@@ -342,11 +347,11 @@ function Layout.create()
 		["Your HWID"] = "fingerprint",
 	}
 	local defaults = {
-		accent = "ff7a1a",
+		accent = "e54963",
 		autoFit = true,
-		base = "Halloween",
+		base = "New Year",
 		bgIntensity = 1.13,
-		bgStyle = "Halloween",
+		bgStyle = "New Year",
 		blur = true,
 		cardStyle = "Frosted",
 		density = "Comfortable",
@@ -376,8 +381,8 @@ function Layout.create()
 			System = {"Mobile", "Config Hub", "Settings", "Server"},
 		},
 		collapsed = {
-			["Sheriff/РљР°СЃС‚РѕРј Р·РІСѓРєРё"] = true,
-			["Troll/Р‘РѕР»С‚Р°РЅРєР°"] = true,
+			["Sheriff/Кастом звуки"] = true,
+			["Troll/Болтанка"] = true,
 			["Visuals/Box"] = true,
 		},
 	}
@@ -414,7 +419,7 @@ function PulseWindow.create(environment, nova, layout, parent)
 	local window = nova:CreateWindow({
 		Title = "Pulse Hub", Subtitle = "Murder Mystery 2", Footer = "v1.1", Initial = "P",
 		GuiName = "PulseMM2Hub", Parent = parent, Logo = "rbxassetid://102076719808486",
-		LogoGlow = environment.Color3.fromRGB(255, 122, 26), Accent = environment.Color3.fromRGB(214, 68, 88),
+		Accent = nova.Theme.Presets.Ruby,
 		Size = environment.Vector2.new(812, 584), Key = environment.Enum.KeyCode.LeftControl,
 		SidebarWidth = 208, Scale = 0.86, Density = "Compact", SearchText = "Search", Blur = false,
 		StateDefaults = layout.NOVA_DEFAULTS,
@@ -667,10 +672,9 @@ function PulseTab.create(environment, hub, name, icon, context)
 	end
 	function tab.Toggle(_, options)
 		local key = not options.NoSave and configKey(options.Text) or nil
-		if key then context.defaults[key] = options.Default and true or false end
+		if key then context.defaults[key] = false end
 		local previous = saved(key, "boolean")
-		if previous ~= nil then options.Default = previous end
-		local value = options.Default and true or false
+		local value = previous == true
 		local current, nativeHandle = currentSection(), nil
 		environment.pcall(function()
 			nativeHandle = current:Toggle({Text = translate(options.Text), Desc = options.Desc and translate(options.Desc) or nil, Default = value,
@@ -931,10 +935,9 @@ function PulseTab.create(environment, hub, name, icon, context)
 
 	function tab.ToggleKey(_, options)
 		local key = not options.NoSave and configKey(options.Text) or nil
-		if key then context.defaults[key] = options.Default and true or false end
+		if key then context.defaults[key] = false end
 		local previous = saved(key, "boolean")
-		if previous ~= nil then options.Default = previous end
-		local value = options.Default and true or false
+		local value = previous == true
 		local bindKey = configKey(options.Text .. " Bind")
 		local binding = options.Bind
 		local savedBinding = saved(bindKey, "string")
@@ -997,7 +1000,7 @@ function PulseTab.create(environment, hub, name, icon, context)
 		else
 			current = createSection(options.Text)
 		end
-		local value, nativeToggle = options.Toggle and true or false, nil
+		local value, nativeToggle = false, nil
 		if current and (options.Toggle ~= nil or options.OnToggle ~= nil) then
 			environment.pcall(function()
 				nativeToggle = current:Toggle({Text = translate(options.Text), Default = value, Callback = function(nextValue)
@@ -1065,7 +1068,7 @@ function PulseTab.create(environment, hub, name, icon, context)
 			nova.Theme.bind(card, "BackgroundColor3", "Surface2")
 			nova.Theme.bind(stroke, "Color", "Glass")
 			nova.Theme.bind(label, "TextColor3", "Muted")
-			if hub.Slate and hub.Slate.Theme then hub.Slate.Theme.bind(value, "TextColor3", options.Tone or "Accent") end
+			nova.Theme.bind(value, "TextColor3", options.Tone or "Text")
 			environment.pcall(function() translator.bind(label, options.Name) end)
 			return {card = card, big = value, name = label, Set = function(_, nextValue) value.Text = tostring(nextValue) end}
 		end
@@ -3001,7 +3004,7 @@ function Movement.installWallHop(context)
 		Settings = function()
 			context.section:Dropdown({Text = "Hop Mode", Options = {{code = "Press", label = "Press"}, {code = "Hold", label = "Hold"}},
 				Default = "Press", Callback = function(value) if value == "Press" or value == "Hold" then state.mode = value end end})
-			context.section:Slider({Text = "Flick Angle", Min = 30, Max = 180, Default = 90, Decimals = 0, Suffix = "В°",
+			context.section:Slider({Text = "Flick Angle", Min = 30, Max = 180, Default = 90, Decimals = 0, Suffix = "°",
 				Callback = function(value) state.angle = tonumber(value) or 90 end})
 			context.section:Toggle({Text = "Camera Flick", Default = false, Callback = function(value) state.camFlick = not not value end})
 		end})
@@ -3329,9 +3332,9 @@ function SheriffSection._createTiming(context)
 
 	environment.pcall(function()
 		local labels = {
-			["Shot Timing"] = {"Р’СЂРµРјСЏ РІС‹СЃС‚СЂРµР»Р°", "Р§Р°СЃ РїРѕСЃС‚СЂС–Р»Сѓ"},
-			Accurate = {"РўРѕС‡РЅРѕ", "РўРѕС‡РЅРѕ"},
-			Instant = {"РњРіРЅРѕРІРµРЅРЅРѕ", "РњРёС‚С‚С”РІРѕ"},
+			["Shot Timing"] = {"Время выстрела", "Час пострілу"},
+			Accurate = {"Точно", "Точно"},
+			Instant = {"Мгновенно", "Миттєво"},
 		}
 
 		for label, values in environment.pairs(labels) do
@@ -3517,31 +3520,32 @@ end
 function Configuration.defaults(versions)
 	return {
 		active = true, antiFling = false, autoFlingSheriff = false,
-		bhop = false, bhopKey = "", bhopPower = 5, bhopSound = true, bombJump = false,
+		bhop = false, bhopKey = "", bhopPower = 5, bhopSound = false, bombJump = false,
 		infJump = false, infJumpKey = "",
-		afk = {on = true},
+		afk = {on = false},
+		npc = {on = false, dances = false, volume = 100},
 		invis = {on = false, key = ""},
 		noclip = {on = false, key = ""},
 		noclipCam = {on = false, key = ""},
 		spin = {on = false, key = "", speed = 10},
 		fly = {on = false, key = "", speed = 60, method = "Classic"},
-		fakepos = {on = false, mode = "Orbit", rate = 6, amp = 3, face = true},
+		fakepos = {on = false, mode = "Orbit", rate = 6, amp = 3, face = false},
 		xray = {on = false, strength = 0.7},
 		farm = {method = "Under Map", speed = 21, fastSpeed = 24, tpSpeed = 25, tpDelay = 3,
-			rejoin = true, zShoot = true, zKill = true, zFling = true},
-		trade = {value = false},
+			rejoin = false, zShoot = false, zKill = false, zFling = false},
+		trade = {value = false, inv = false},
 		ui = {theme = "iOS", font = "Gotham", transparency = 0, stretch = 0, size = 1, lang = "en"},
 		uis = {style = "Neon"},
 		versions = versions or {},
 		sheriff = {
 			autoKill = false, wallbang = false, predEx = 0, autoShoot = false, shotTiming = "Accurate",
 			aimVer = "V4", aimType = "Classic", gunEsp = false, silentAim = false, pblank = false,
-			resolver = false, predict = 0.13, autoGun = false, flickMouse = true, flickSpeed = 6, flickReturn = 100,
+			resolver = false, predict = 0.13, autoGun = false, flickMouse = false, flickSpeed = 6, flickReturn = 100,
 			fov = {on = false, size = 220, r = 120, g = 220, b = 255},
 		},
 		rolesp = {
-			on = false, murderer = true, sheriff = true, hero = true, innocent = true,
-			highlight = true, showDist = true, showRole = true, showName = true, maxDist = 0,
+			on = false, murderer = false, sheriff = false, hero = false, innocent = false,
+			highlight = false, showDist = false, showRole = false, showName = false, maxDist = 0,
 			box = false, boxOwn = false, boxStyle = "Full", boxCol = {r = 255, g = 255, b = 255},
 			skeleton = false, skelOwn = false, skelCol = {r = 0, g = 255, b = 140},
 			tracers = false, tracerFrom = "Bottom",
@@ -3617,6 +3621,24 @@ function Configuration.migrate(settings)
 	clearBinding(settings.spin, "key")
 	clearBinding(sheriff, "shootKey")
 	clearBinding(settings.ui, "menuKey")
+
+	if not settings.defaultsOffV2 then
+		settings.defaultsOffV2 = true
+		if type(settings.ctrl) == "table" then
+			for key, val in pairs(settings.ctrl) do
+				if type(val) == "boolean" then settings.ctrl[key] = false end
+			end
+		end
+		if type(settings.afk) == "table" then settings.afk.on = false end
+		if type(settings.npc) == "table" then settings.npc.on = false; settings.npc.dances = false end
+		if type(settings.farm) == "table" then
+			settings.farm.rejoin = false
+			settings.farm.zShoot = false
+			settings.farm.zKill = false
+			settings.farm.zFling = false
+		end
+		if type(settings.rolesp) == "table" then settings.rolesp.on = false end
+	end
 end
 
 function Configuration.load(environment, httpService, versions)
@@ -3741,6 +3763,8 @@ function Configuration.applyAppearance(environment, window, appearance)
 		density = "SetDensity", sidebarWidth = "SetSidebarWidth", opacity = "SetOpacity", tooltips = "SetTooltips",
 		sounds = "SetSounds", volume = "SetVolume", motion = "SetMotion", autoFit = "SetAutoFit",
 	}
+	if window._migrateSeason then appearance = window:_migrateSeason(appearance) end
+	if appearance.base or appearance.bgStyle then window.State.data.preNewYear = nil end
 	for key, value in appearance do window.State.data[key] = Configuration._copy(value) end
 	pcall(window.State.save)
 
@@ -4032,7 +4056,7 @@ function Configuration._encode(context)
 	end)
 
 	if not encoded then
-		environment.getgenv().__pulseCfgErr = "С‡РёСЃС‚РєР° РЅРµ РїРѕРјРѕРіР»Р°: " .. environment.tostring(serialized)
+		environment.getgenv().__pulseCfgErr = "чистка не помогла: " .. environment.tostring(serialized)
 	end
 
 	return encoded, serialized
@@ -4040,7 +4064,7 @@ end
 
 function Configuration._write(environment, serialized)
 	if not environment.writefile then
-		environment.getgenv().__pulseCfgErr = "РЅРµС‚ writefile"
+		environment.getgenv().__pulseCfgErr = "нет writefile"
 		return false
 	end
 
@@ -6212,7 +6236,7 @@ function OfflineEnvironment.create(host, hostGame)
 		BrickColor TweenInfo Font NumberRange NumberSequence NumberSequenceKeypoint ColorSequence ColorSequenceKeypoint
 		PhysicalProperties RaycastParams OverlapParams Axes Faces DateTime Random CatalogSearchParams
 		PathWaypoint FloatCurveKey RotationCurveKey Content Color3uint8 DockWidgetPluginGuiInfo
-		Drawing gethui protectgui firetouchinterest fireclickdetector fireproximityprompt sethiddenproperty gethiddenproperty
+		Drawing gethui protectgui firesignal firetouchinterest fireclickdetector fireproximityprompt sethiddenproperty gethiddenproperty
 		setclipboard toclipboard setfpscap getfpscap isnetworkowner getconnections getgc getsenv getscriptclosure
 		getrawmetatable setrawmetatable setreadonly isreadonly checkcaller getnamecallmethod newcclosure iscclosure islclosure
 		hookfunction hookmetamethod restorefunction mouse1press mouse1release mouse1click mouse2press mouse2release
@@ -6886,13 +6910,13 @@ function TradeValues.tradePanel(state, container, give, get, knownGive, countGiv
 	local width, height = panel.AbsoluteSize.X / uiScale, panel.AbsoluteSize.Y / uiScale
 	if width < 40 or height < 30 then return end
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
-	local texts = ({ru = {"РћРўР”РђРЃРЁР¬", "РџРћР›РЈР§РђР•РЁР¬", "Р’Р«Р“РћР”РќРћ", "РќР•Р’Р«Р“РћР”РќРћ", "РџРћР РћР’РќРЈ", "РїСЂРµРґРј.", "Р±РµР· С†РµРЅС‹", "РёРЅРІРµРЅС‚Р°СЂСЊ", "РјРёРЅ", "С‡"},
-		uk = {"Р’Р†Р”Р”РђР„РЁ", "РћРўР РРњРЈР„РЁ", "Р’РР“Р†Р”РќРћ", "РќР•Р’РР“Р†Р”РќРћ", "РџРћР Р†Р’РќРЈ", "РїСЂРµРґРј.", "Р±РµР· С†С–РЅРё", "С–РЅРІРµРЅС‚Р°СЂ", "С…РІ", "РіРѕРґ"}})[language]
+	local texts = ({ru = {"ОТДАЁШЬ", "ПОЛУЧАЕШЬ", "ВЫГОДНО", "НЕВЫГОДНО", "ПОРОВНУ", "предм.", "без цены", "инвентарь", "мин", "ч"},
+		uk = {"ВІДДАЄШ", "ОТРИМУЄШ", "ВИГІДНО", "НЕВИГІДНО", "ПОРІВНУ", "предм.", "без ціни", "інвентар", "хв", "год"}})[language]
 		or {"YOU GIVE", "YOU GET", "WIN", "LOSS", "FAIR", "items", "no value", "inventory", "min", "h"}
 	local kind, difference = TradeValues.verdict(give, get)
 	local result = ({win = texts[3], loss = texts[4], even = texts[5]})[kind]
 	local function countLabel(count, known)
-		return tostring(count) .. " " .. texts[6] .. (count > known and " В· " .. (count - known) .. " " .. texts[7] or "")
+		return tostring(count) .. " " .. texts[6] .. (count > known and " · " .. (count - known) .. " " .. texts[7] or "")
 	end
 	local scale, sideWidth = height / 120, width * 0.36
 	local function place(name, x, y, w, h, size, text)
@@ -6920,7 +6944,7 @@ function TradeValues.tradePanel(state, container, give, get, knownGive, countGiv
 	verdict.Visible = countGive + countGet > 0
 	verdict.TextColor3 = kind == "win" and env.Color3.fromRGB(40, 196, 104) or kind == "loss" and env.Color3.fromRGB(226, 46, 58) or env.Color3.new(1, 1, 1)
 	local age = math.max(0, os.time() - state.t)
-	local source = state.t > 0 and "supremevalues В· " .. (age < 3600 and math.floor(age / 60) .. " " .. texts[9] or math.floor(age / 3600) .. " " .. texts[10]) or ""
+	local source = state.t > 0 and "supremevalues · " .. (age < 3600 and math.floor(age / 60) .. " " .. texts[9] or math.floor(age / 3600) .. " " .. texts[10]) or ""
 	place("Src", width - sideWidth, 108 * scale, sideWidth, 12 * scale, 11 * scale, source)
 	place("Inv", 0, 108 * scale, sideWidth, 12 * scale, 11 * scale, inventory > 0 and texts[8] .. " " .. TradeValues.format(inventory) or "")
 	panel.Visible = true
@@ -6940,8 +6964,8 @@ function TradeValues.scanTrade(state)
 	local get, knownGet, countGet = TradeValues.offer(state, theirs, "trade")
 	local kind, difference = TradeValues.verdict(give, get)
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
-	local labels = ({ru = {win = "Р’Р«Р“РћР”РќРћ", loss = "РќР•Р’Р«Р“РћР”РќРћ", even = "РџРћР РћР’РќРЈ"},
-		uk = {win = "Р’РР“Р†Р”РќРћ", loss = "РќР•Р’РР“Р†Р”РќРћ", even = "РџРћР Р†Р’РќРЈ"}})[language] or {win = "WIN", loss = "LOSS", even = "FAIR"}
+	local labels = ({ru = {win = "ВЫГОДНО", loss = "НЕВЫГОДНО", even = "ПОРОВНУ"},
+		uk = {win = "ВИГІДНО", loss = "НЕВИГІДНО", even = "ПОРІВНУ"}})[language] or {win = "WIN", loss = "LOSS", even = "FAIR"}
 	local verdict = labels[kind] .. (difference and "  " .. difference or "")
 	TradeValues.summary(state, yours, give, knownGive, countGive)
 	TradeValues.summary(state, theirs, get, knownGet, countGet, screen.Name == "TradeGUI_Phone" and verdict or nil)
@@ -6970,21 +6994,21 @@ function TradeValues.scanInventory(state)
 	badge = TradeValues.label(state, inventory, "__PulseInvBadge", "inventory")
 	badge.AnchorPoint, badge.Position, badge.Size = env.Vector2.new(0, 1), env.UDim2.new(0, 4, 0, -6), env.UDim2.fromOffset(360, 44)
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
-	local labels = ({ru = {"РРќР’Р•РќРўРђР Р¬", "РѕСЂСѓР¶РёРµ", "РїРёС‚РѕРјС†С‹"}, uk = {"Р†РќР’Р•РќРўРђР ", "Р·Р±СЂРѕСЏ", "СѓР»СЋР±Р»РµРЅС†С–"}})[language]
+	local labels = ({ru = {"ИНВЕНТАРЬ", "оружие", "питомцы"}, uk = {"ІНВЕНТАР", "зброя", "улюбленці"}})[language]
 		or {"INVENTORY", "weapons", "pets"}
-	badge.Text, badge.TextSize, badge.Visible = " " .. labels[1] .. "  " .. TradeValues.format(total) .. "   В·   " .. labels[2] .. " "
-		.. TradeValues.format(weaponTotal) .. "   В·   " .. labels[3] .. " " .. TradeValues.format(petTotal), 15, true
+	badge.Text, badge.TextSize, badge.Visible = " " .. labels[1] .. "  " .. TradeValues.format(total) .. "   ·   " .. labels[2] .. " "
+		.. TradeValues.format(weaponTotal) .. "   ·   " .. labels[3] .. " " .. TradeValues.format(petTotal), 15, true
 end
 
 function TradeValues.statusText(state)
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
-	local texts = ({ru = {"Р¦РµРЅС‹", "Р·Р°РіСЂСѓР·РєР°", "РЅРµРґРѕСЃС‚СѓРїРЅС‹", "РјРёРЅ", "С‡", "РЅР°Р·Р°Рґ", "РїСЂРµРґРјРµС‚РѕРІ"},
-		uk = {"Р¦С–РЅРё", "Р·Р°РІР°РЅС‚Р°Р¶РµРЅРЅСЏ", "РЅРµРґРѕСЃС‚СѓРїРЅС–", "С…РІ", "РіРѕРґ", "С‚РѕРјСѓ", "РїСЂРµРґРјРµС‚С–РІ"}})[language]
+	local texts = ({ru = {"Цены", "загрузка", "недоступны", "мин", "ч", "назад", "предметов"},
+		uk = {"Ціни", "завантаження", "недоступні", "хв", "год", "тому", "предметів"}})[language]
 		or {"Values", "loading", "unavailable", "min", "h", "ago", "items"}
 	if state.status ~= "ok" then return texts[1] .. ": " .. (state.status == "fail" and not state.busy and texts[3] or texts[2]) end
 	local age = math.max(0, os.time() - state.t)
 	local elapsed = age < 3600 and math.floor(age / 60) .. " " .. texts[4] or math.floor(age / 3600) .. " " .. texts[5]
-	return string.format("%s: %d %s В· %s %s В· supremevalues.com", texts[1], state.n, texts[7], elapsed, texts[6])
+	return string.format("%s: %d %s · %s %s · supremevalues.com", texts[1], state.n, texts[7], elapsed, texts[6])
 end
 
 function TradeValues.install(context)
@@ -7276,7 +7300,7 @@ function Boombox.playerUI(state)
 		local track = Boombox.track(state, id) or (id and {id = id, name = id})
 		title.Text = track and Boombox.displayName(state, track) or context.translation.tr("Nothing selected")
 		local text = not equipped and "Radio not equipped" or playing and "Playing" or "Stopped"
-		status.Text = context.translation.tr(text) .. (track and ("  В·  " .. (track.lang or "ID " .. track.id)) or "")
+		status.Text = context.translation.tr(text) .. (track and ("  ·  " .. (track.lang or "ID " .. track.id)) or "")
 		pcall(context.nova.Icons.apply, play, playing and "square" or "play")
 		context.nova.paint(shuffle, "ImageColor3", state.settings.random and "Accent" or "Muted", "Quick")
 	end
@@ -7679,7 +7703,7 @@ function GunFeature.installAuto(context)
 				Default = tonumber(settings.agDist) or 1000, Decimals = 0,
 				Display = function(value)
 					value = tonumber(value) or 0
-					return value >= 1000 and "в€ћ" or tostring(math.floor(value))
+					return value >= 1000 and "∞" or tostring(math.floor(value))
 				end,
 				Callback = function(value) settings.agDist = value end})
 		end})
@@ -8215,7 +8239,7 @@ end
 function ServerIdentity.MapVote.status(state, active)
 	local translate = state.context.translation.tr
 	local remaining = state.startT and math.max(0, math.ceil(15 - (state.context.environment.os.clock() - state.startT)))
-	local suffix = active and remaining and "  В·  " .. remaining .. "s" or ""
+	local suffix = active and remaining and "  ·  " .. remaining .. "s" or ""
 	if state.busy then return translate(state.status ~= "" and state.status or "Voting") .. "  " .. state.done .. "/" .. state.want .. suffix end
 	if state.status ~= "" and state.idx and state.done > 0 then return translate(state.status) .. "  +" .. state.done .. suffix end
 	if state.status ~= "" and state.idx and state.status ~= "Voting" then return translate(state.status) .. suffix end
@@ -8385,8 +8409,8 @@ function ServerIdentity.MapVote.priorityRow(state, parent, map)
 		order[index], order[target] = order[target], order[index]
 		ServerIdentity.MapVote.renderPriority(state)
 	end
-	local up = button("в†‘", -64, function() move(-1) end)
-	local down = button("в†“", -42, function() move(1) end)
+	local up = button("↑", -64, function() move(-1) end)
+	local down = button("↓", -42, function() move(1) end)
 	local toggle = button("", -8, function()
 		state.cfg.off[map.key] = state.cfg.off[map.key] ~= true and true or nil
 		ServerIdentity.MapVote.renderPriority(state)
@@ -8417,13 +8441,13 @@ function ServerIdentity.MapVote.renderPriority(state)
 		local off = state.cfg.off[key] == true
 		if not off then rank += 1 end
 		row.frame.LayoutOrder = index
-		row.rank.Text = off and "В·" or tostring(rank)
+		row.rank.Text = off and "·" or tostring(rank)
 		row.image.Image = vote.icon(state, key) or ""
 		row.image.ImageTransparency = off and 0.6 or 0
 		row.label.TextTransparency = off and 0.5 or 0
 		row.up.TextTransparency = index == 1 and 0.7 or 0
 		row.down.TextTransparency = index == #state.cfg.order and 0.7 or 0
-		row.toggle.Text = off and "в—‹" or "в—Џ"
+		row.toggle.Text = off and "○" or "●"
 	end
 end
 
@@ -8487,7 +8511,7 @@ function ServerIdentity.MapVote.panel(state)
 		return object
 	end
 	local stop = button(context.translation.tr("Stop"), -88, 46, function() state.stop = true end)
-	button("в€’", -60, 20, function() ServerIdentity.MapVote.changeCount(state, -1) end)
+	button("−", -60, 20, function() ServerIdentity.MapVote.changeCount(state, -1) end)
 	button("+", -10, 20, function() ServerIdentity.MapVote.changeCount(state, 1) end)
 	local count = create("TextLabel", {BackgroundTransparency = 1, AnchorPoint = vector.new(1, 0), Position = dimension.new(1, -30, 0, 7),
 		Size = dimension.fromOffset(30, 22), Text = tostring(state.cfg.count), Font = environment.Enum.Font.GothamBold, TextSize = 11,
@@ -9354,8 +9378,8 @@ local NOVA_BASES = {
 		Elevated = "271f32", Line = "221b2b", Text = "efe9f6", Muted = "9a8fa8", Faint = "625870"}},
 	{"Forest", {Background = "0b0f0d", Sidebar = "0d1210", Surface = "121815", Surface2 = "19211d",
 		Elevated = "202a25", Line = "1c241f", Text = "e9f0ec", Muted = "8a9a92", Faint = "56645d"}},
-	{"Halloween", {Background = "0d0b0a", Sidebar = "100e0c", Surface = "161311", Surface2 = "1e1a17",
-		Elevated = "27221e", Line = "241f1b", Text = "f5eee6", Muted = "a39a90", Faint = "675e55"}},
+	{"New Year", {Background = "0a111c", Sidebar = "0c1622", Surface = "13202e", Surface2 = "1b2b3c",
+		Elevated = "26394d", Line = "2b3d51", Text = "f1f7ff", Muted = "a9bed1", Faint = "8096ac"}},
 }
 
 function NovaTheme.create(environment, utility, refresh)
@@ -9371,7 +9395,7 @@ function NovaTheme.create(environment, utility, refresh)
 		Presets = {
 			Crimson = fromHex("d64458"), Ember = fromHex("ff7a3d"), Gold = fromHex("f5b94a"),
 			Mint = fromHex("3ddc97"), Ocean = fromHex("3d9bff"), Violet = fromHex("8b6cff"),
-			Rose = fromHex("ff5fa2"), Ice = fromHex("7fe0ff"),
+			Rose = fromHex("ff5fa2"), Ice = fromHex("7fe0ff"), Ruby = fromHex("e54963"),
 		},
 	}
 
@@ -9380,7 +9404,7 @@ function NovaTheme.create(environment, utility, refresh)
 		Surface2 = fromHex("1b1e25"), Elevated = fromHex("22252d"), Line = fromHex("1f2229"),
 		Text = fromHex("eceef3"), Muted = fromHex("8a8f9e"), Faint = fromHex("575c69"),
 		Accent = theme.Presets.Crimson, OnAccent = fromHex("ffffff"), Success = fromHex("3ddc97"),
-		Warning = fromHex("f5b94a"), Danger = fromHex("f0506e"), Glass = fromHex("ffffff"),
+		Warning = fromHex("f5b94a"), Danger = fromHex("f0506e"), Info = fromHex("60c8ff"), Glass = fromHex("ffffff"),
 	}
 
 	function theme.resolve(role)
@@ -10073,6 +10097,155 @@ function NovaTexture._checksum(environment, data)
 	return bit32.bxor(checksum, 4294967295)
 end
 
+-- Small New Year illustrations use the existing PNG cache. All sizes below are in UI pixels.
+local function winterTexture(width, height, paint)
+	local scale = 2
+	local w, h = width * scale, height * scale
+	return {w = w, h = h, lazy = true, px = function()
+		local pixels = buffer.create(w * h * 4)
+		-- Antialiased round strokes with source-over compositing, bounded to their own footprint.
+		local function stroke(x, y, x2, y2, thickness, rgb, opacity, soft)
+			local red, green, blue = math.floor(rgb / 65536), math.floor(rgb / 256) % 256, rgb % 256
+			local r = thickness * scale / 2
+			x, y, x2, y2 = x * scale, y * scale, x2 * scale, y2 * scale
+			local dx, dy = x2 - x, y2 - y
+			local length2 = math.max(dx * dx + dy * dy, 0.0001)
+			local left, right = math.max(0, math.floor(math.min(x, x2) - r)), math.min(w - 1, math.ceil(math.max(x, x2) + r))
+			local top, bottom = math.max(0, math.floor(math.min(y, y2) - r)), math.min(h - 1, math.ceil(math.max(y, y2) + r))
+			for j = top, bottom do
+				for i = left, right do
+					local u, v = i + 0.5 - x, j + 0.5 - y
+					local t = math.clamp((u * dx + v * dy) / length2, 0, 1)
+					local d = math.sqrt((u - dx * t) ^ 2 + (v - dy * t) ^ 2)
+					local a = (opacity or 1) * (if soft then math.max(0, 1 - d / r) ^ 2 else math.clamp(r + 0.5 - d, 0, 1))
+					if a < 0.002 then continue end
+					local p = (j * w + i) * 4
+					local out = a + (1 - a) * buffer.readu8(pixels, p + 3) / 255
+					local mix = a / out
+					buffer.writeu8(pixels, p, math.round(red * mix + buffer.readu8(pixels, p) * (1 - mix)))
+					buffer.writeu8(pixels, p + 1, math.round(green * mix + buffer.readu8(pixels, p + 1) * (1 - mix)))
+					buffer.writeu8(pixels, p + 2, math.round(blue * mix + buffer.readu8(pixels, p + 2) * (1 - mix)))
+					buffer.writeu8(pixels, p + 3, math.round(255 * out))
+				end
+			end
+		end
+		local function dot(x, y, r, color, alpha, soft)
+			stroke(x, y, x, y, r * 2, color, alpha, soft)
+		end
+		local function star(x, y, r)
+			dot(x, y, r * 2.7, 0xffb653, 0.75, true)
+			stroke(x, y - r, x, y + r, 1, 0xffdf8b)
+			stroke(x - r * 0.75, y, x + r * 0.75, y, 1, 0xffdf8b)
+			dot(x, y, r * 0.39, 0xfff8d2)
+		end
+		paint(stroke, dot, star)
+		return function(x, y)
+			local p = (y * w + x) * 4
+			return buffer.readu8(pixels, p), buffer.readu8(pixels, p + 1), buffer.readu8(pixels, p + 2), buffer.readu8(pixels, p + 3)
+		end
+	end}
+end
+
+local function winterGarland(line, dot, star)
+	local function bauble(x, y, r, shadow, base, light, motif)
+		line(x, 0, x, y - r, 0.8, 0xffdb94, 0.85)
+		dot(x, y, r * 1.65, light, 0.35, true)
+		line(x - 1.5, y - r - 1, x + 1.5, y - r - 1, 3.2, 0xbb8041)
+		line(x - 1.5, y - r - 2, x + 1.5, y - r - 2, 1.4, 0xffe6aa)
+		dot(x, y, r, shadow)
+		dot(x - r * 0.06, y - r * 0.1, r * 0.89, base)
+		dot(x - r * 0.23, y - r * 0.3, r * 0.68, light, 0.85, true)
+		if motif then
+			for i = 1, 6 do
+				local a = i * math.pi / 3
+				local u, v = math.sin(a), math.cos(a)
+				line(x, y, x + u * r * 0.58, y + v * r * 0.58, 0.95, 0xffedc3)
+				for s = -1, 1, 2 do
+					line(x + r * u * 0.32, y + r * v * 0.32, x + r * (u * 0.45 + v * s * 0.16),
+						y + r * (v * 0.45 - u * s * 0.16), 0.8, 0xffedc3)
+				end
+			end
+		else
+			for i = -3, 3 do
+				dot(x + r * i * 0.25, y + r * (0.25 - i * i * 0.024), 0.68, 0xfff4da, 0.93)
+			end
+		end
+		line(x - r * 0.56, y - r * 0.4, x - r * 0.38, y - r * 0.58, r * 0.16, 0xfff9f1, 0.82)
+		dot(x + r * 0.42, y + r * 0.55, r * 0.08, light)
+	end
+	bauble(36, 27, 8.5, 0xa45523, 0xe9a94f, 0xffffb1)
+	bauble(74, 39, 14, 0x8e193c, 0xdd3153, 0xff9175, true)
+	bauble(113, 30, 10.5, 0x126164, 0x22a495, 0x9bffe3)
+	-- Two sprays of fir over a shallow arc of warm lights.
+	for side = -1, 1, 2 do
+		for i = 0, 56 do
+			local x = 74 + side * i
+			local y = 8 - (i / 19) ^ 2
+			local n = math.sin(i * 7.9 + side)
+			line(x, y - 8, x + side * 11, y + n * 2, 2, 0x12464a)
+			line(x, y - 1, x + side * (6 + n * 3), y + 5 + n * 2, 1.3, i % 3 == 0 and 0x55ad98 or 0x246e65)
+			line(x, y - 6, x + side * 9, y + 1 + n, 1.2, i % 4 == 0 and 0x82c4b5 or 0x347e73)
+			if i % 3 == 0 then line(x, y - 3, x + side * 6, y - 8 + n, 1.3, 0x518e81) end
+		end
+	end
+	for i = 0, 10 do
+		local x, y = 14 + i * 12, 4 + math.sin(i * math.pi / 10) * 8
+		dot(x, y, 9, 0xffad43, 0.68, true)
+		dot(x, y, 1.45, i % 3 == 1 and 0xff7882 or 0xffecae)
+	end
+	star(17, 21, 2.4)
+	star(52, 40, 3.1)
+	star(95, 25, 2.2)
+	star(132, 16, 2.9)
+end
+
+local function winterTree(line, dot, star)
+	line(9, 38, 51, 38, 4, 0x97d4eb, 0.26)
+	line(16, 37, 45, 37, 2, 0xdbf8ff, 0.7)
+	line(30, 24, 30, 36, 4, 0x9c5e40)
+	for level = 3, 0, -1 do
+		local base, width = 15 + level * 5.5, 5 + level * 2.2
+		for i = 0, 8 do
+			local half = width * (i / 8) ^ 1.3
+			line(30 - half, base - 8 + i, 30 + half, base - 8 + i, 2.6, i > 6 and 0x12645d or 0x23987c)
+		end
+		for side = -1, 1, 2 do
+			line(30, base - 8, 30 + side * width * 0.65, base - 2, 1.6, 0x84e3c2, 0.85)
+			line(30 + side * width * 0.62, base - 2, 30 + side * width, base - 1, 1.5, 0xe3fbff)
+		end
+		for i = -1, 1 do
+			local x, y = 30 + i * width * 0.56, base - 0.7 - math.abs(i) * 1.5
+			dot(x, y, 1.3, (i + level) % 2 == 0 and 0xffda73 or 0xff5066)
+		end
+	end
+	local function gift(x, y, color, lid)
+		for i = 0, 7 do line(x - 4, y - i, x + 4, y - i, 1.6, color) end
+		line(x - 5, y - 7, x + 5, y - 7, 2.5, lid)
+		line(x, y - 7, x, y, 2, 0xffdf86)
+		for side = -1, 1, 2 do line(x, y - 8, x + side * 2.2, y - 10, 1.7, 0xffdf86) end
+	end
+	star(30, 7, 4)
+	star(13, 19, 2)
+	star(45, 15, 2.5)
+	gift(17, 36, 0xd63052, 0xff6177)
+	gift(41, 36, 0x2b7399, 0x68bbd0)
+end
+
+local function winterHat(line, dot)
+	for i = 0, 13 do
+		local t = i / 13
+		local x = 6 + 12 * t ^ 0.65
+		local y = 10 - 14 * t + 12.6 * t * t
+		dot(x, y, 2 + t * 6.2, 0xbc2349)
+		dot(x + t, y - 1, 1 + t * 5.9, 0xef4258)
+	end
+	line(14, 4, 17, 3, 1.5, 0xff8a82, 0.85)
+	line(11, 18, 27, 12, 5.4, 0xa8cadd)
+	line(10.5, 16.8, 26.5, 10.8, 4.7, 0xfffbf6)
+	dot(5, 12, 3.6, 0xb9d7e4)
+	dot(4.5, 11.2, 3.1, 0xfffbf6)
+end
+
 function NovaTexture.specifications(environment)
 	local math = environment.math
 	local pill = {x = 48, y = 24, width = 48, height = 24, radius = 24}
@@ -10097,6 +10270,9 @@ function NovaTexture.specifications(environment)
 	end
 
 	return {
+		nyFir = winterTexture(148, 62, winterGarland),
+		nyGifts = winterTexture(60, 44, winterTree),
+		nyCap = winterTexture(31, 22, winterHat),
 		grain = {w = 128, h = 128, tile = true, px = function()
 			return function(x, y)
 				local noise = NovaTexture._noise(x, y, 3.3) * 0.7 + NovaTexture._noise(x * 0.5, y * 0.5, 9.1) * 0.3
@@ -10418,7 +10594,8 @@ function NovaTexture.create(environment, utility, refresh)
 		texture.preloading = true
 		texture.cleanup()
 		environment.task.spawn(function()
-			for name in environment.pairs(texture.specs) do
+			for name, spec in environment.pairs(texture.specs) do
+				if spec.lazy then continue end
 				environment.pcall(texture.get, name)
 				environment.task.wait()
 			end
@@ -10548,7 +10725,7 @@ function NovaWidgets.install(environment, nova)
 		local bind = {Key = key, Chip = chip}
 		local listening, pulse, hovering = false, nil, false
 		local function update()
-			local text = environment.typeof(bind.Key) == "EnumItem" and nova.keyName(bind.Key) or "вЂ”"
+			local text = environment.typeof(bind.Key) == "EnumItem" and nova.keyName(bind.Key) or "—"
 			chip.Size = environment.UDim2.fromOffset(math.max(34, math.floor((utf8.len(text) or #text) * 7.4 + 18)), 26)
 			label.Text = text
 		end
@@ -10592,7 +10769,7 @@ function NovaWidgets.install(environment, nova)
 			if listening or environment.os.clock() - (bind.BoundAt or 0) < 0.3 then return end
 			nova.Sound.play("click")
 			listening = true
-			label.Text = nova.tr("Press") .. " вЂ¦"
+			label.Text = nova.tr("Press") .. " …"
 			chip.Size = environment.UDim2.fromOffset(66, 26)
 			nova.paint(label, "TextColor3", "Accent", "Quick")
 			nova.paint(faceStroke, "Color", "Accent", "Quick")
@@ -10693,6 +10870,11 @@ function NovaWindow.initialize(environment, nova, options)
 	local state = nova.Store.new(options.StateFile or "PulseHub/nova/ui_" .. guiName .. ".json")
 	window.State = state
 	window.StateDefaults = environment.type(options.StateDefaults) == "table" and options.StateDefaults or nil
+	local migrated = window:_migrateSeason(state.data)
+	if migrated ~= state.data then
+		state.data = migrated
+		state.save()
+	end
 	NovaWindow._mergeDefaults(environment, nova.Services.HttpService, state, options.StateDefaults)
 
 	local savedSize = state.get("size", nil)
@@ -10914,7 +11096,6 @@ function NovaWindow.create(environment, nova, options)
 	window:_launcher(options)
 	window:_input()
 	window:_autoScale()
-	environment.pcall(function() window:_buildDecor() end)
 	window:_applyBackground()
 	nova.Theme.onChange(function(role)
 		if role ~= "Accent" or window.CardStyle ~= "Tinted" or window.Destroyed then return end
@@ -10930,6 +11111,14 @@ function NovaWindow.create(environment, nova, options)
 	window:_syncFooter()
 	if window.SetWatermark and window.State.get("watermark", false) == true then window:SetWatermark(true) end
 	if window.SetKeybindList and window.State.get("keybindList", window.IsTouch == true) == true then window:SetKeybindList(true) end
+	environment.task.defer(function()
+		if window.Destroyed or (window.OpenToken and not window.IsOpen) then return end
+		local ok, err = environment.pcall(window._playNewYearLaunch, window)
+		if not ok then
+			window:_endNewYearLaunch()
+			environment.warn("[Nova] New Year launch: " .. tostring(err))
+		end
+	end)
 	return window
 end
 
@@ -11032,23 +11221,8 @@ function NovaWindow.createClass(environment, nova)
 	local class = {}
 	class.__index = class
 	class.HEADER = 64
-	class.BackgroundStyles = {"Halloween", "Aurora", "Grid", "Dots", "Diagonal", "Crosses", "Scanlines", "Noise", "Plain"}
-	class.HalloweenAccent = "ff7a1a"
-	class.HalloweenEmber = environment.Color3.fromRGB(150, 46, 14)
-	class.HalloweenArt = {
-		pattern = "rbxthumb://type=Asset&id=103789687660312&w=420&h=420",
-		web = "rbxthumb://type=Asset&id=18223787274&w=420&h=420",
-		flock = "rbxthumb://type=Asset&id=79966766029610&w=420&h=420",
-		bat = "rbxthumb://type=Asset&id=9461132204&w=420&h=420",
-		pumpkin = "rbxthumb://type=Asset&id=6955343878&w=420&h=420",
-		moon = "rbxthumb://type=Asset&id=5385993191&w=420&h=420",
-		sheet = "rbxthumb://type=Asset&id=71103752828050&w=420&h=420",
-		pumpkinA = "rbxthumb://type=Asset&id=1103904516&w=420&h=420",
-		pumpkinB = "rbxthumb://type=Asset&id=110396402211452&w=420&h=420",
-		witchMoon = "rbxthumb://type=Asset&id=4019375628&w=420&h=420",
-		spider = "rbxthumb://type=Asset&id=79296253808483&w=420&h=420",
-		fog = "rbxthumb://type=Asset&id=4770542480&w=420&h=420",
-	}
+	class.BackgroundStyles = {"New Year", "Aurora", "Grid", "Dots", "Diagonal", "Crosses", "Scanlines", "Noise", "Plain"}
+	class.FirGlow = environment.Color3.fromHex("2da990")
 
 	class.SIDEBAR_EXPANDED = 228
 	class.SIDEBAR_COLLAPSED = 64
@@ -11276,6 +11450,7 @@ function NovaWindow.createClass(environment, nova)
 		if collapsed == window.SidebarCollapsed and not immediate then return end
 
 		window.SidebarCollapsed = collapsed
+		if window.NewYearDecor then window.NewYearDecor.layout() end
 		window.State.set("sidebarCollapsed", collapsed)
 		local width = collapsed and 64 or window.ExpandedWidth
 		window.SidebarWidth = width
@@ -11662,7 +11837,7 @@ function NovaWindow.createClass(environment, nova)
 			if listening or environment.os.clock() - lastStop < 0.3 then return end
 			nova.Sound.play("click")
 			listening = true
-			window.FooterKey.Text = "вЂ¦"
+			window.FooterKey.Text = "…"
 			nova.paint(window.FooterKey, "TextColor3", "Accent", "Quick")
 			if rim then
 				nova.paint(rim, "ImageColor3", "Accent", "Quick")
@@ -12055,7 +12230,7 @@ function NovaWindow.createClass(environment, nova)
 		if section.SlotGlow then theme.bind(section.SlotGlow, "ImageColor3", "Accent") end
 		nova.icon({Parent = ghost, Icon = "picture-in-picture-2", Size = 20, Pos = environment.UDim2.fromScale(0.5, 0.42),
 			Anchor = environment.Vector2.new(0.5, 0.5), Color = "Faint"})
-		local caption = nova.label({Parent = ghost, Text = nova.tr("Floating В· drag back to dock"), Font = nova.Font.Medium(), Size = 12,
+		local caption = nova.label({Parent = ghost, Text = nova.tr("Floating · drag back to dock"), Font = nova.Font.Medium(), Size = 12,
 			Pos = environment.UDim2.fromScale(0, 0.42), Box = environment.UDim2.new(1, 0, 0, 16), AlignX = environment.Enum.TextXAlignment.Center, Color = "Faint"})
 		caption.Position = environment.UDim2.new(0, 0, 0.42, 16)
 		section.Slot = slot
@@ -12394,7 +12569,7 @@ function NovaWindow.createClass(environment, nova)
 
 		if layers.auraB then
 			theme.bind(layers.auraB, "ImageColor3", function(tokens)
-				return window.BgStyle == "Halloween" and class.HalloweenEmber or tokens.Accent
+				return window.BgStyle == "New Year" and class.FirGlow or tokens.Accent
 			end)
 		end
 
@@ -12402,38 +12577,7 @@ function NovaWindow.createClass(environment, nova)
 			Name = "Pattern", BackgroundTransparency = 1, BorderSizePixel = 0, Size = environment.UDim2.fromScale(1, 1),
 			ImageTransparency = 1, ZIndex = 0, Parent = backdrop,
 		})
-		theme.bind(layers.pattern, "ImageColor3", function(tokens)
-			return window.BgStyle == "Halloween" and environment.Color3.new(1, 1, 1) or tokens.Glass
-		end)
-
-		layers.hwMoon = utility.new("ImageLabel", {
-			Name = "HwMoon", BackgroundTransparency = 1, BorderSizePixel = 0, AnchorPoint = environment.Vector2.new(0.5, 0.5),
-			Position = environment.UDim2.new(1, -96, 0, 92), Size = environment.UDim2.fromOffset(250, 250),
-			Image = class.HalloweenArt.moon, ImageColor3 = environment.Color3.fromRGB(255, 186, 120),
-			ImageTransparency = 1, Visible = false, ZIndex = 0, Parent = backdrop,
-		})
-		layers.hwWeb = utility.new("ImageLabel", {
-			Name = "HwWeb", BackgroundTransparency = 1, BorderSizePixel = 0, AnchorPoint = environment.Vector2.new(1, 0),
-			Position = environment.UDim2.fromScale(1, 0), Size = environment.UDim2.fromOffset(200, 200),
-			Image = class.HalloweenArt.web, ImageTransparency = 1, Visible = false, ZIndex = 0, Parent = backdrop,
-		})
-		layers.hwWeb2 = utility.new("ImageLabel", {
-			Name = "HwWeb2", BackgroundTransparency = 1, BorderSizePixel = 0, AnchorPoint = environment.Vector2.new(1, 1),
-			Position = environment.UDim2.fromScale(1, 1), Size = environment.UDim2.fromOffset(140, 140), Rotation = 90,
-			Image = class.HalloweenArt.web, ImageTransparency = 1, Visible = false, ZIndex = 0, Parent = backdrop,
-		})
-
-		layers.hwBats = {}
-
-		for index = 1, 3 do
-			layers.hwBats[index] = utility.new("ImageLabel", {
-				Name = "HwBat" .. index, BackgroundTransparency = 1, BorderSizePixel = 0,
-				AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.fromOffset(-200, 60),
-				Size = environment.UDim2.fromOffset(62 - index * 10, 62 - index * 10), Image = class.HalloweenArt.sheet,
-				ImageRectSize = environment.Vector2.new(105, 105), ImageColor3 = environment.Color3.fromRGB(8, 6, 6),
-				ImageTransparency = 1, Visible = false, ZIndex = 0, Parent = backdrop,
-			})
-		end
+		theme.bind(layers.pattern, "ImageColor3", "Glass")
 
 		layers.vignette = textures.image(backdrop, "vignette", {
 			Name = "Vignette", Size = environment.UDim2.fromScale(1, 1), ImageTransparency = 0.3, ZIndex = 0,
@@ -12442,235 +12586,444 @@ function NovaWindow.createClass(environment, nova)
 			Name = "Grain", Size = environment.UDim2.fromScale(1, 1), ImageTransparency = 0.82, ZIndex = 0,
 		})
 		window.BgLayers = layers
-
-		local state = {layers = layers, backdrop = backdrop}
-		environment.task.spawn(function()
-			window:_animateBackdrop(state)
-		end)
 	end
 
-	function class._animateBackdrop(window, state)
-		local layers = state.layers
-		local elapsed, nextBats = 0, 6
-
-		while not window.Destroyed do
-			environment.task.wait(0.08)
-			local isHalloween = window.BgStyle == "Halloween"
-
-			if not window.IsOpen or not nova.Motion.enabled or (window.BgStyle ~= "Aurora" and not isHalloween) then
-				continue
-			end
-
-			elapsed += 0.08
-
-			if layers.auraA then
-				layers.auraA.Position = environment.UDim2.fromOffset(60 + environment.math.sin(elapsed * 0.35) * 34,
-					10 + environment.math.cos(elapsed * 0.27) * 22)
-			end
-
-			if layers.auraB then
-				layers.auraB.Position = environment.UDim2.new(1, 40 + environment.math.cos(elapsed * 0.22) * 38,
-					1, 60 + environment.math.sin(elapsed * 0.31) * 24)
-			end
-
-			if layers.meshA then
-				layers.meshA.Position = environment.UDim2.fromScale(0.25 + environment.math.sin(elapsed * 0.11) * 0.06,
-					0.18 + environment.math.cos(elapsed * 0.09) * 0.05)
-			end
-
-			if layers.meshB then
-				layers.meshB.Position = environment.UDim2.fromScale(0.85 + environment.math.cos(elapsed * 0.1) * 0.06,
-					0.9 + environment.math.sin(elapsed * 0.12) * 0.05)
-			end
-
-			if isHalloween and layers.hwBats and elapsed >= nextBats then
-				nextBats = elapsed + 16 + environment.math.random() * 12
-				window:_launchBats(state)
-			end
-		end
+	-- The launch card belongs to this window. It never opens the menu or takes focus.
+	function class._endNewYearLaunch(window)
+		local scene = window.NewYearLaunch
+		if not scene then return end
+		window.NewYearLaunch = nil
+		if scene.connection then scene.connection:Disconnect() end
+		if scene.root then scene.root:Destroy() end
 	end
 
-	function class._launchBats(window, state)
-		local layers = state.layers
-		local scale = environment.math.max(window.Scale.Scale, 0.05)
-		local width = state.backdrop.AbsoluteSize.X / scale
-		local height = state.backdrop.AbsoluteSize.Y / scale
-		local top = 40 + environment.math.random() * environment.math.max(height * 0.3, 1)
-		local isRightward = environment.math.random() < 0.5
-		local started = environment.os.clock()
+	function class._canShowLaunch(window)
+		return not window.Destroyed and nova.Motion.enabled and window.BgIntensity > 0 and window:IsNewYear()
+			and window.Gui.Parent ~= nil and window.Gui.Enabled
+	end
 
-		for index, bat in environment.ipairs(layers.hwBats) do
-			local vertical = (index - 1) * 22 + environment.math.random() * 10
-			local offset = (index - 1) * 46
-			bat.ImageRectSize = environment.Vector2.new(isRightward and 105 or -105, 105)
-			bat.Position = environment.UDim2.fromOffset(isRightward and -80 - offset or width + 80 + offset, top + vertical)
-			bat.Rotation = isRightward and -8 or 8
-			bat.ImageTransparency = 0.3
-			bat.Visible = true
-			nova.Motion.tween(bat, environment.TweenInfo.new(7.5, environment.Enum.EasingStyle.Linear), {
-				Position = environment.UDim2.fromOffset(isRightward and width + 80 + offset or -80 - offset,
-					top + vertical - 50 - environment.math.random() * 30),
-			})
+	function class._playNewYearLaunch(window)
+		if window.NewYearLaunch or not window:_canShowLaunch() then return end
+		local U, tex = nova.U, nova.Tex
+		local offset, xy, vec = environment.UDim2.fromOffset, environment.UDim2.new, environment.Vector2.new
+		local hex, middle = environment.Color3.fromHex, vec(0.5, 0.5)
+		local full = environment.UDim2.fromScale(1, 1)
+		local width, height = 390, 154
+		local scene = {time = 0}
+		window.NewYearLaunch = scene
+		local root = U.new("Frame", {Name = "NewYearLaunch", AnchorPoint = middle, Position = environment.UDim2.fromScale(0.5, 0.5),
+			Size = offset(width, height), BackgroundTransparency = 1, Visible = false, Active = false, ZIndex = 40, Parent = window.Gui})
+		scene.root = root
+		local scale = U.new("UIScale", {Parent = root})
+		local shadow = tex.image(root, "shadow9", {Name = "Shadow", Position = offset(-34, -26), Size = xy(1, 68, 1, 74),
+			SliceScale = 1, ImageTransparency = 1, ZIndex = 0})
+		local card = U.new("CanvasGroup", {Name = "Winter", Size = full, BackgroundColor3 = hex("0a111c"), BackgroundTransparency = 0.06,
+			GroupTransparency = 1, BorderSizePixel = 0, Active = false, ZIndex = 1, Parent = root})
+		U.corner(card, 18)
+		local rim = U.stroke(card, hex("b3def4"), 1, 0.7)
+		local sky = U.new("Frame", {Name = "Sky", Size = full, BackgroundColor3 = hex("ffffff"),
+			BackgroundTransparency = 0.26, BorderSizePixel = 0, ZIndex = 0, Parent = card})
+		U.new("UIGradient", {Color = environment.ColorSequence.new(hex("1d3047"), hex("090d1a")), Rotation = 76, Parent = sky})
+
+		local function glow(parent, x, y, w, h, color, alpha, z)
+			return tex.image(parent, "glow", {Name = "Glow", AnchorPoint = middle, Position = offset(x, y), Size = offset(w, h),
+				ImageColor3 = hex(color), ImageTransparency = alpha, ZIndex = z})
+		end
+		local function illustration(kind, name, w, h, x, y, icon, tint)
+			local img = tex.image(card, kind, {Name = name, AnchorPoint = middle, Size = offset(w, h), Position = offset(x, y), ZIndex = 5})
+			if img or not icon then return img end
+			return nova.icon({Name = name, Parent = card, Icon = icon, Size = math.round(h * 0.64),
+				Anchor = middle, Pos = offset(x, y), Color = hex(tint), Z = 5})
+		end
+		glow(card, 33, 134, 295, 148, "fa3056", 0.74, 1)
+		glow(card, 346, 74, 240, 218, "18b396", 0.74, 1)
+		glow(card, 62, 63, 135, 120, "4092ff", 0.57, 1)
+		local warmth = glow(card, 182, 121, 145, 56, "ff8a55", 1, 2)
+
+		local fir = illustration("nyFir", "Garland", 148, 62, 318, 29, "snowflake", "b3e8fa")
+		local tree = illustration("nyGifts", "Presents", 102, 75, 333, 97, "tree-pine", "62deb1")
+		local star = glow(card, 333, 72, 65, 65, "ffd581", 1, 6)
+		local lights = {}
+		for i, point in ipairs({{261, 19}, {296, 38}, {339, 23}, {376, 14}}) do
+			lights[i] = glow(card, point[1], point[2], 30, 30, "ffcd69", 1, 6)
 		end
 
-		if window.HwFlap then
-			environment.pcall(function()
-				window.HwFlap:Disconnect()
-			end)
+		local brand = U.new("Frame", {Name = "Brand", Size = offset(80, 80), AnchorPoint = middle,
+			BackgroundTransparency = 1, ZIndex = 4, Parent = card})
+		local letter = nova.label({Name = "Initial", Text = window.Initial, Font = nova.Font.Heavy(), Size = 52,
+			AlignX = environment.Enum.TextXAlignment.Center, Box = full, Color = hex("ecf7ff"), Z = 2, Parent = brand})
+		local mark
+		if window.LogoAsset then
+			mark = U.new("ImageLabel", {Name = "Logo", BackgroundTransparency = 1, Size = full, Image = window.LogoAsset,
+				ScaleType = environment.Enum.ScaleType.Fit, ZIndex = 3, Parent = brand})
+		end
+		local hat = tex.image(brand, "nyCap", {Name = "WinterHat", Size = offset(56, 40), AnchorPoint = middle, ZIndex = 4})
+		local title = nova.label({Name = "Title", Text = window.TitleLabel.Text, Font = nova.Font.Bold(), Size = 28, Box = offset(162, 41),
+			Color = hex("f4f9ff"), Truncate = true, Z = 4, Parent = card})
+		local subtitle = window.SubtitleLabel.Text
+		local caption = nova.label({Name = "Subtitle", Text = subtitle ~= "" and subtitle or nova.tr("New Year"),
+			Font = nova.Font.Medium(), Size = 14, Box = offset(162, 24), Color = hex("bbd9ed"), Truncate = true, Z = 4, Parent = card})
+		local crystal = nova.icon({Name = "Crystal", Parent = card, Icon = "snowflake", Size = 16, Anchor = middle, Color = hex("97def4"), Z = 4})
+		local flakes = {}
+		for i = 1, window.IsTouch and 10 or 18 do
+			local size = 1 + i % 3
+			local node = U.new("Frame", {Name = "Snow", Size = offset(size, size), BorderSizePixel = 0, BackgroundColor3 = hex("d6f2ff"),
+				BackgroundTransparency = 0.42 + i % 4 * 0.1, ZIndex = 2, Parent = card})
+			U.corner(node, environment.UDim.new(0.5, 0))
+			flakes[i] = node
 		end
 
-		window.HwFlap = nova.Services.RunService.RenderStepped:Connect(function()
-			local elapsed = environment.os.clock() - started
+		-- Draw the pulse by distance, keeping the light at the tip through each turn.
+		local path = {{26, 123}, {111, 123}, {123, 117}, {133, 123}, {154, 123}, {162, 113},
+			{170, 134}, {182, 101}, {191, 129}, {200, 119}, {209, 123}, {301, 123}}
+		local segments, length = {}, 0
+		local ruby, gold = hex("f04a69"), hex("ffda86")
+		for i = 2, #path do
+			local a, b = path[i - 1], path[i]
+			local dx, dy = b[1] - a[1], b[2] - a[2]
+			local distance = math.sqrt(dx * dx + dy * dy)
+			local line = U.new("Frame", {Name = "Pulse", AnchorPoint = middle, Size = offset(0, 2), BorderSizePixel = 0,
+				BackgroundColor3 = ruby:Lerp(gold, (i - 2) / (#path - 2)), Rotation = math.deg(math.atan2(dy, dx)),
+				Visible = false, ZIndex = 3, Parent = card})
+			segments[i - 1] = {node = line, start = length, span = distance, x = a[1], y = a[2], dx = dx, dy = dy}
+			length += distance
+		end
+		local tip = U.new("Frame", {Name = "Spark", AnchorPoint = middle, Size = offset(5, 5), BackgroundColor3 = hex("fff6cf"),
+			BorderSizePixel = 0, ZIndex = 6, Parent = card})
+		U.corner(tip, environment.UDim.new(0.5, 0))
+		glow(tip, 2.5, 2.5, 37, 37, "ffb457", 0.12, 1)
+		local function pulse(progress)
+			local travel = progress * length
+			tip.Visible = progress > 0 and progress < 1
+			for _, line in ipairs(segments) do
+				local u = math.clamp((travel - line.start) / line.span, 0, 1)
+				if u == line.last then continue end
+				line.last = u
+				line.node.Visible = u > 0
+				if u == 0 then continue end
+				line.node.Size = offset(line.span * u + 0.8, 2)
+				line.node.Position = offset(line.x + line.dx * u / 2, line.y + line.dy * u / 2)
+				tip.Position = offset(line.x + line.dx * u, line.y + line.dy * u)
+			end
+		end
 
-			if elapsed > 7.8 or window.Destroyed or window.BgStyle ~= "Halloween" then
-				if window.HwFlap then
-					window.HwFlap:Disconnect()
-					window.HwFlap = nil
+		local function smooth(t)
+			t = math.clamp(t, 0, 1)
+			return t * t * (3 - 2 * t)
+		end
+		local function settle(t)
+			local k = math.clamp(t, 0, 1) - 1
+			return 1 + k * k * (2.35 * k + 1.35)
+		end
+		local dx, dy, endScale = 0, -18, 0.84
+		local function draw(t)
+			local entry = settle(t / 0.36)
+			local exit = smooth((t - (scene.exitAt or 1.39)) / (scene.exitAt and 0.24 or 0.39))
+			local alpha = smooth(t / 0.18) * (1 - smooth((exit - 0.23) / 0.77))
+			local bounds = window.Gui.AbsoluteSize
+			local fit = math.min(math.clamp(window.OverlayScale, 0.9, 1.2), bounds.X / (width + 36), bounds.Y / (height + 40))
+			-- Keep the destination stable if the menu is toggled during the last few frames.
+			if exit > 0 and not scene.exiting then
+				scene.exiting = true
+				local target = window.IsOpen and window.LogoButton or window.Launcher
+				if target and target.Visible and target.Parent and target.AbsoluteSize.X > 0 then
+					local delta = target.AbsolutePosition + target.AbsoluteSize / 2 - window.Gui.AbsolutePosition - bounds / 2
+					dx, dy = delta.X, delta.Y
+					endScale = math.clamp(target.AbsoluteSize.X / width, 0.14, 0.64)
 				end
+			end
+			scale.Scale = math.max(0.01, fit * (0.82 + 0.18 * entry) * (1 - exit) + endScale * exit)
+			root.Position = xy(0.5, dx * exit, 0.5, (1 - entry) * 24 + dy * exit - 24 * math.sin(exit * math.pi))
+			card.GroupTransparency = 1 - alpha
+			rim.Transparency = 1 - 0.3 * alpha
+			if shadow then shadow.ImageTransparency = 1 - 0.62 * alpha end
+			local drop = settle((t - 0.09) / 0.41)
+			local cap = settle((t - 0.21) / 0.36)
+			local label = smooth((t - 0.13) / 0.32)
+			local detail = smooth((t - 0.24) / 0.31)
+			local grow = settle((t - 0.76) / 0.42)
+			brand.Position = offset(63, 67 + (1 - drop) * 20)
+			brand.Rotation = -10 * (1 - drop)
+			letter.Visible = not mark or not mark.IsLoaded
+			if hat then
+				hat.Position = offset(25, 12 - (1 - cap) * 60)
+				hat.Rotation = -24 * (1 - cap)
+			end
+			title.Position = offset(115 + (1 - label) * 18, 33)
+			title.TextTransparency = 1 - label
+			caption.Position = offset(137 + (1 - detail) * 12, 74)
+			caption.TextTransparency = 1 - detail
+			crystal.Position = offset(123, 86)
+			crystal.Rotation = 70 * (1 - detail) + t * 9
+			crystal.ImageTransparency = 1 - detail
+			fir.Position = offset(318, 29 - (1 - drop) * 65)
+			fir.Rotation = -4 * (1 - drop)
+			tree.Position = offset(333, 97 + 45 * (1 - grow))
+			tree.ImageTransparency = 1 - smooth((t - 0.76) / 0.24)
+			if warmth then warmth.ImageTransparency = 1 - smooth((t - 0.53) / 0.21) * (0.36 - 0.22 * smooth((t - 0.74) / 0.32)) end
+			if star then star.ImageTransparency = 1 - 0.92 * math.exp(-((t - 1.12) ^ 2) / 0.023) end
+			for i, light in ipairs(lights) do
+				light.ImageTransparency = 1 - smooth((t - 0.34 - i * 0.08) / 0.11) * (0.55 + 0.34 * math.sin(t * 7 - i))
+			end
+			for i, flake in ipairs(flakes) do
+				local x = (i * 149.7) % width + 5 * math.sin(i + t * 2)
+				local y = (i * 67.1 + t * (18 + i % 5 * 5)) % (height + 4)
+				flake.Position = offset(x, y - 3)
+			end
+			pulse(smooth((t - 0.32) / 0.78))
+		end
 
-				for _, bat in environment.ipairs(layers.hwBats) do
-					bat.Visible = false
-				end
+		draw(0)
+		root.Visible = true
+		scene.connection = nova.Services.RunService.RenderStepped:Connect(function(dt)
+			if window.NewYearLaunch ~= scene then return end
+			if not root.Parent or not window:_canShowLaunch() then window:_endNewYearLaunch() return end
+			-- A slow first frame may include the time spent constructing the entire host UI.
+			scene.time += math.min(dt, scene.time == 0 and 1 / 30 or 0.12)
+			if scene.time >= 1.78 or (scene.exitAt and scene.time >= scene.exitAt + 0.24) then
+				window:_endNewYearLaunch()
 				return
 			end
-
-			for index, bat in environment.ipairs(layers.hwBats) do
-				local frame = environment.math.floor(elapsed * (15 + index * 2) + index * 5) % 16
-				bat.ImageRectOffset = environment.Vector2.new(frame % 4 * 105 + (isRightward and 0 or 105),
-					environment.math.floor(frame / 4) * 105)
+			local ok, err = environment.pcall(draw, scene.time)
+			if not ok then
+				window:_endNewYearLaunch()
+				environment.warn("[Nova] New Year launch: " .. tostring(err))
 			end
 		end)
 	end
 
 	function class._buildDecor(window)
-		local art, decor, utility = class.HalloweenArt, {bats = {}}, nova.U
-		local glow = nova.Tex.get("glow") or ""
-		local function image(properties, parent)
-			properties.BackgroundTransparency = 1
-			properties.BorderSizePixel = 0
-			properties.Parent = parent
-			return utility.new("ImageLabel", properties)
+		-- All decorations are passive. Snow sits behind Main and Sidebar, inside the window.
+		local U, tex = nova.U, nova.Tex
+		local offset, xy, vec = environment.UDim2.fromOffset, environment.UDim2.new, environment.Vector2.new
+		local color = environment.Color3.fromHex
+		local decor = {flakes = {}, lights = {}, art = {}}
+		local function frame(parent, name, z)
+			return U.new("Frame", {Name = name, BackgroundTransparency = 1, BorderSizePixel = 0,
+				Size = environment.UDim2.fromScale(1, 1), Active = false, Visible = false, ZIndex = z, Parent = parent})
 		end
-		decor.back = utility.new("Frame", {Name = "HwBack", BackgroundTransparency = 1, Size = environment.UDim2.fromScale(1, 1), ZIndex = 0, Visible = false, Parent = window.Backdrop})
-		decor.web = image({Name = "Web", AnchorPoint = environment.Vector2.new(1, 0), Position = environment.UDim2.fromScale(1, 0),
-			Size = environment.UDim2.fromOffset(128, 128), Image = art.web, ImageTransparency = 0.5}, decor.back)
-		decor.moonGlow = image({Name = "MoonGlow", AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.new(1, -178, 0, 33),
-			Size = environment.UDim2.fromOffset(120, 120), Image = glow, ImageColor3 = environment.Color3.fromRGB(255, 214, 130), ImageTransparency = 0.8}, decor.back)
-		decor.moon = image({Name = "Moon", AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.new(1, -178, 0, 33),
-			Size = environment.UDim2.fromOffset(46, 46), Image = art.witchMoon, ImageTransparency = 0.08}, decor.back)
-		decor.bats[1] = image({Name = "MoonBat", AnchorPoint = environment.Vector2.new(0.5, 0.5), Size = environment.UDim2.fromOffset(20, 20),
-			Image = art.sheet, ImageRectSize = environment.Vector2.new(105, 105), ImageColor3 = environment.Color3.fromRGB(10, 6, 6)}, decor.back)
-		decor.side = utility.new("Frame", {Name = "HwSide", BackgroundTransparency = 1, Size = environment.UDim2.fromScale(1, 1),
-			ZIndex = 5, Visible = false, Parent = window.Footer or window.Backdrop})
-		decor.pkGlow = image({Name = "PumpkinGlow", AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.new(0, 76, 0.5, 0),
-			Size = environment.UDim2.fromOffset(96, 64), Image = glow, ImageColor3 = environment.Color3.fromRGB(255, 118, 24), ImageTransparency = 0.66, ZIndex = 5}, decor.side)
-		decor.pkA = image({Name = "PumpkinA", AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.new(0, 68, 0.5, 0),
-			Size = environment.UDim2.fromOffset(28, 28), Image = art.pumpkinA, ZIndex = 6}, decor.side)
-		decor.pkB = image({Name = "PumpkinB", AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.new(0, 92, 0.5, 2),
-			Size = environment.UDim2.fromOffset(30, 30), Image = art.pumpkinB, ZIndex = 6}, decor.side)
-		window.HwDecor = decor
-		local started = false
-		decor.start = function()
-			if started then return end
-			started = true
-			local info = environment.TweenInfo.new(3.4, environment.Enum.EasingStyle.Sine, environment.Enum.EasingDirection.InOut, -1, true)
-			nova.Motion.tween(decor.moonGlow, info, {ImageTransparency = 0.88, Size = environment.UDim2.fromOffset(104, 104)})
+		local function picture(parent, kind, name, size, pos, fallback, tint, z)
+			local image = tex.image(parent, kind, {Name = name, Size = size, Position = pos, ZIndex = z})
+			if not image and fallback then
+				-- Keep the seasonal mark when local textures aren't available.
+				image = nova.icon({Parent = parent, Name = name, Icon = fallback, Size = 30,
+					Pos = environment.UDim2.fromScale(0.5, 0.5), Anchor = vec(0.5, 0.5), Color = color(tint), Z = z})
+				image.Size = environment.UDim2.fromScale(0.9, 0.8)
+				image.ScaleType = environment.Enum.ScaleType.Fit
+			end
+			if image then
+				image.Active = false
+				table.insert(decor.art, image)
+			end
+			return image
 		end
-		local start, pumpkin = environment.os.clock(), 0.66
-		window.HwDecorConn = nova.Services.RunService.RenderStepped:Connect(function(delta)
-			if window.Destroyed then
-				if window.HwDecorConn then window.HwDecorConn:Disconnect(); window.HwDecorConn = nil end
+
+		decor.snow = frame(window.Backdrop, "NewYearSnow", 1)
+		decor.snow.ClipsDescendants = true
+		-- The body has 22px gutters. Keep the larger crystals there so the cards never hide the whole snowfall.
+		decor.edges = frame(window.Main, "NewYearEdges", 0)
+		decor.edges.ClipsDescendants = true
+		local edgeCount = window.IsTouch and 4 or 8
+		for i = 1, window.IsTouch and 16 or 30 do
+			local edge = i <= edgeCount
+			local crystal = edge or i % 7 == 0
+			local depth = (i * 0.42963) % 1
+			local size = math.round(if crystal then 10 + depth * 6 else 2 + depth * 2)
+			local particle
+			if crystal then
+				particle = nova.icon({Parent = edge and decor.edges or decor.snow, Name = "Crystal", Icon = "snowflake", Size = size,
+					Anchor = vec(0.5, 0.5), Color = color("caf0ff"), Z = 1})
+			else
+				particle = U.new("Frame", {Name = "Snow", Size = offset(size, size), AnchorPoint = vec(0.5, 0.5),
+					BackgroundColor3 = color("e4f6ff"), BorderSizePixel = 0, Active = false, Parent = decor.snow})
+				U.corner(particle, environment.UDim.new(0.5, 0))
+			end
+			local right = i % 2 == 0
+			decor.flakes[i] = {node = particle, x = if edge then (right and 1 or 0) else (0.13 + i * 0.381966) % 1,
+				center = if edge then (right and -11 or 11) else 0, sway = edge and 2 or 11,
+				y = if edge then (math.floor((i - 1) / 2) * 2 / edgeCount + (right and 0.19 or 0.07)) else (i * 0.754878) % 1,
+				speed = if edge then 0.026 else 0.019 + depth * 0.029, phase = i * 2.4,
+				opacity = (edge and 0.32 or 0.19) + depth * 0.25,
+				alpha = crystal and "ImageTransparency" or "BackgroundTransparency"}
+		end
+
+		decor.header = frame(window.Header, "NewYearGarland", 0)
+		decor.header.AnchorPoint = vec(1, 0)
+		local full = environment.UDim2.fromScale(1, 1)
+		picture(decor.header, "nyFir", "Baubles", full, offset(0, 0), "snowflake", "b3e8fa", 1)
+		if tex.get("nyFir") then
+			for i, pt in ipairs({{17, 21}, {52, 40}, {95, 25}, {132, 16}}) do
+				local sparkle = tex.image(decor.header, "glow", {Name = "FairyLight", AnchorPoint = vec(0.5, 0.5),
+					Position = environment.UDim2.fromScale(pt[1] / 148, pt[2] / 62), Size = offset(25, 25),
+					ImageColor3 = color("ffd083"), ImageTransparency = 0.65, ZIndex = 2})
+				if sparkle then decor.lights[i] = sparkle end
+			end
+		end
+		decor.tree = frame(window.Footer, "NewYearTree", 3)
+		decor.tree.AnchorPoint = vec(0.5, 0.5)
+		picture(decor.tree, "nyGifts", "Presents", full, offset(0, 0), "tree-pine", "62deb1", 1)
+		decor.hat = picture(window.LogoButton, "nyCap", "NewYearHat", offset(31, 22), offset(-7, -11), nil, nil, 7)
+		if window.LauncherParts and window.LauncherParts.logo then
+			decor.miniHat = picture(window.LauncherParts.logo, "nyCap", "NewYearHat", offset(24, 17), offset(-5, -7), nil, nil, 31)
+		end
+
+		-- Replay just the ornaments on open. The existing snow clock also drives this short entrance.
+		local headerY = 0
+		local function place(t)
+			local k = math.clamp(t / 0.43, 0, 1) - 1
+			local drop = k * k * (2.3 * k + 1.3)
+			headerY = 54 * drop
+			local edge = decor.header.Position.X
+			decor.header.Position = xy(edge.Scale, edge.Offset, 0, headerY)
+			if decor.hat then
+				local bounce = t < 0.45 and math.sin(math.max(0, t - 0.08) / 0.37 * math.pi) or 0
+				decor.hat.Rotation = -12 * bounce
+				decor.hat.Position = offset(-7, -11 - 4 * bounce)
+			end
+			decor.tree.Rotation = 7 * math.sin(t * 13) * math.max(0, 1 - t / 0.56)
+		end
+		function decor.enter(at)
+			decor.opened = at
+			place(at and 0 or 1)
+		end
+
+		-- Resize into the space left by translated labels, the key chip and header actions.
+		function decor.layout()
+			if window.Destroyed then return end
+			local visible = window.BgStyle == "New Year" and window.BgIntensity > 0
+			local scale = math.max(window.Scale.Scale, 0.05)
+			local buttons = window.HeaderButtons and #window.HeaderButtons or 0
+			local inset = window.IsTouch and 70 + buttons * 50 or 64 + buttons * 42
+			local text = math.max(window.HeaderTitle.TextBounds.X, window.HeaderDesc.TextBounds.X)
+			local room = (window.Header.AbsoluteSize.X - text) / scale - 36 - inset
+			local width = math.clamp(math.floor(room), 0, 148)
+			decor.header.Visible = visible and width >= 78
+			decor.header.Size = offset(width, math.round(width * 62 / 148))
+			decor.header.Position = xy(1, -inset, 0, headerY)
+
+			local left = 24 + window.FooterText.TextBounds.X / scale
+			local chip = window.FooterChip.Visible and window.FooterChip.AbsoluteSize.X / scale or 0
+			local right = window.Footer.AbsoluteSize.X / scale - chip - 20
+			local span = math.clamp(math.floor(right - left), 0, 60)
+			decor.tree.Visible = visible and not window.SidebarCollapsed and span >= 36
+			decor.tree.Size = offset(span, math.round(span * 44 / 60))
+			decor.tree.Position = xy(0, math.round((left + right) / 2), 0.5, 0)
+			if decor.hat then decor.hat.Visible = visible end
+			if decor.miniHat then decor.miniHat.Visible = visible end
+		end
+		for _, label in ipairs({window.HeaderTitle, window.HeaderDesc, window.FooterText}) do
+			U.connect(label:GetPropertyChangedSignal("TextBounds"), decor.layout, window.Conns)
+		end
+		for _, container in ipairs({window.Header, window.Footer, window.FooterChip}) do
+			U.connect(container:GetPropertyChangedSignal("AbsoluteSize"), decor.layout, window.Conns)
+		end
+		function decor.draw(elapsed)
+			local age = decor.opened and elapsed - decor.opened
+			if age then
+				if age < 0.64 then place(age) else decor.enter(nil) end
+			end
+			for _, flake in ipairs(decor.flakes) do
+				local drift = flake.center + math.sin(elapsed * 0.52 + flake.phase) * flake.sway
+				local y = (flake.y + elapsed * flake.speed) % 1
+				flake.node.Position = xy(flake.x, drift, y, math.round(y * 20 - 10))
+			end
+			if decor.header.Visible then
+				for i, light in ipairs(decor.lights) do
+					local chase = age and math.max(0, 1 - math.abs(age - 0.18 - i * 0.08) / 0.12) or 0
+					light.ImageTransparency = 1 - math.clamp(window.BgIntensity * (0.33 + 0.24 * math.sin(elapsed * 1.7 + i * 2) + 0.64 * chase), 0, 1)
+				end
+			end
+		end
+		function decor.apply()
+			decor.layout()
+			decor.snow.Visible = window.BgStyle == "New Year" and window.BgIntensity > 0
+			decor.edges.Visible = decor.snow.Visible
+			if not decor.snow.Visible then return end
+			for _, item in ipairs(decor.art) do item.ImageTransparency = 1 - math.min(1, window.BgIntensity) end
+			for _, flake in ipairs(decor.flakes) do flake.node[flake.alpha] = 1 - flake.opacity * window.BgIntensity end
+			decor.draw(window.BgTime or 0)
+		end
+		window.NewYearDecor = decor
+	end
+
+	function class._syncBackdropMotion(window)
+		if window.NewYearLaunch and not window:_canShowLaunch() then window:_endNewYearLaunch() end
+		local decor = window.NewYearDecor
+		if decor and decor.opened and (window.Destroyed or not window.IsOpen or not nova.Motion.enabled
+			or window.BgIntensity <= 0 or window.BgStyle ~= "New Year") then
+			decor.enter(nil)
+		end
+		local animate = not window.Destroyed and window.IsOpen and nova.Motion.enabled and window.BgIntensity > 0
+			and (window.BgStyle == "Aurora" or window.BgStyle == "New Year")
+		if not animate then
+			if window.BgConnection then
+				window.BgConnection:Disconnect()
+				window.BgConnection = nil
+			end
+			return
+		end
+		if window.BgConnection then return end
+		local layers, delta = window.BgLayers, 0
+		window.BgConnection = nova.Services.RunService.Heartbeat:Connect(function(dt)
+			if window.Destroyed or not window.Gui.Parent then
+				window.BgConnection:Disconnect()
+				window.BgConnection = nil
 				return
 			end
-			if not window.IsOpen or not decor.back.Visible then return end
-			local sideVisible = not window.SidebarCollapsed
-			if decor.side.Visible ~= sideVisible then decor.side.Visible = sideVisible end
-			if not nova.Motion.enabled then return end
-			local elapsed, factor = environment.os.clock() - start, math.clamp(delta * 12, 0, 1)
-			local noise = math.noise(elapsed * 2.7, 0.31) + math.noise(elapsed * 7.3, 1.7) * 0.4
-			pumpkin += (0.62 - noise * 0.2 - pumpkin) * factor
-			decor.pkGlow.ImageTransparency = math.clamp(pumpkin, 0.4, 0.9)
-			local bat, angle = decor.bats[1], elapsed * 0.9
-			local flipped = -math.sin(angle) < 0
-			bat.Position = environment.UDim2.new(1, -178 + math.cos(angle) * 40, 0, 30 + math.sin(angle) * 12)
-			bat.ImageRectSize = environment.Vector2.new(flipped and -105 or 105, 105)
-			local frame = math.floor(elapsed * 18) % 16
-			bat.ImageRectOffset = environment.Vector2.new(frame % 4 * 105 + (flipped and 105 or 0), math.floor(frame / 4) * 105)
+			if not window.Gui.Enabled or not window.Root.Visible or not nova.Motion.enabled then return end
+			delta += dt
+			if delta < (window.IsTouch and 1 / 15 or 1 / 24) then return end
+			local elapsed = (window.BgTime or 0) + math.min(delta, 0.15)
+			window.BgTime, delta = elapsed, 0
+			if layers.auraA then
+				layers.auraA.Position = environment.UDim2.fromOffset(60 + math.sin(elapsed * 0.35) * 34, 10 + math.cos(elapsed * 0.27) * 22)
+			end
+			if layers.auraB then
+				layers.auraB.Position = environment.UDim2.new(1, 40 + math.cos(elapsed * 0.22) * 38, 1, 60 + math.sin(elapsed * 0.31) * 24)
+			end
+			if layers.meshA then
+				layers.meshA.Position = environment.UDim2.fromScale(0.25 + math.sin(elapsed * 0.11) * 0.06, 0.18 + math.cos(elapsed * 0.09) * 0.05)
+			end
+			if layers.meshB then
+				layers.meshB.Position = environment.UDim2.fromScale(0.85 + math.cos(elapsed * 0.1) * 0.06, 0.9 + math.sin(elapsed * 0.12) * 0.05)
+			end
+			if window.NewYearDecor and window.NewYearDecor.snow.Visible then window.NewYearDecor.draw(elapsed) end
 		end)
 	end
 
 	function class._applyBackground(window)
 		local layers = window.BgLayers
-
-		if not layers then
-			return
-		end
+		if not layers then return end
 
 		local style, intensity = window.BgStyle, window.BgIntensity
-		local isHalloween = style == "Halloween"
-		local isAurora = style == "Aurora" or isHalloween
+		local winter, aurora = style == "New Year", style == "Aurora"
 		local function transparency(value)
-			return environment.math.clamp(1 - (1 - value) * intensity, 0, 1)
+			return math.clamp(1 - (1 - value) * intensity, 0, 1)
 		end
-
 		if layers.meshA then
-			layers.meshA.ImageTransparency = transparency(isAurora and 0.84 or 0.965)
+			layers.meshA.ImageTransparency = transparency(winter and 0.956 or aurora and 0.84 or 0.965)
 		end
-
 		if layers.meshB then
-			layers.meshB.ImageTransparency = transparency(isAurora and 0.9 or 0.975)
+			layers.meshB.ImageTransparency = transparency(winter and 0.942 or aurora and 0.9 or 0.975)
 		end
-
-		if isHalloween and layers.meshA then
-			layers.meshA.ImageTransparency = transparency(0.965)
-		end
-
-		if isHalloween and layers.meshB then
-			layers.meshB.ImageTransparency = transparency(0.98)
-		end
-
 		if layers.auraA then
-			local value = isAurora and (isHalloween and 0.93 or 0.84)
-			layers.auraA.ImageTransparency = transparency(value or 0.9)
+			layers.auraA.ImageTransparency = transparency(winter and 0.91 or aurora and 0.84 or 0.9)
 		end
-
 		if layers.auraB then
-			local value = isAurora and (isHalloween and 0.92 or 0.9)
-			layers.auraB.ImageTransparency = transparency(value or 0.94)
-			layers.auraB.ImageColor3 = isHalloween and class.HalloweenEmber or nova.Theme.tokens.Accent
+			layers.auraB.ImageTransparency = transparency(winter and 0.87 or aurora and 0.9 or 0.94)
+			layers.auraB.ImageColor3 = winter and class.FirGlow or nova.Theme.tokens.Accent
 		end
 
-		if window.HwDrift then
-			environment.pcall(function() window.HwDrift:Cancel() end)
-			window.HwDrift = nil
+		if winter and not window.NewYearDecor then
+			local ok, err = environment.pcall(window._buildDecor, window)
+			if not ok then environment.warn("[Nova] New Year decor: " .. tostring(err)) end
 		end
-
-		for _, layer in environment.ipairs({"hwMoon", "hwWeb", "hwWeb2"}) do
-			if layers[layer] then
-				layers[layer].Visible = false
-			end
-		end
-
-		if window.HwDecor then
-			window.HwDecor.back.Visible = isHalloween
-			window.HwDecor.side.Visible = isHalloween and not window.SidebarCollapsed
-
-			if isHalloween and window.HwDecor.start then
-				window.HwDecor.start()
-			end
-		end
-
-		if layers.hwBats and not isHalloween then
-			for _, bat in environment.ipairs(layers.hwBats) do
-				bat.Visible = false
-			end
-		end
-
+		if window.NewYearDecor then window.NewYearDecor.apply() end
 		window:_applyPattern(style, transparency)
-
 		if layers.grain then
 			layers.grain.ImageTransparency = transparency(style == "Noise" and 0.55 or 0.82)
 		end
+		window:_syncBackdropMotion()
 	end
 
 	function class._applyPattern(window, style, transparency)
@@ -12763,6 +13116,9 @@ function NovaWindow.createClass(environment, nova)
 	function class.SetMotion(window, value)
 		nova.Motion.enabled = value and true or false
 		window.State.set("motion", nova.Motion.enabled)
+		for _, other in ipairs(nova.Windows) do
+			if not other.Destroyed and other.BgLayers then other:_syncBackdropMotion() end
+		end
 	end
 
 	function class.SetTooltips(window, value)
@@ -12803,33 +13159,58 @@ function NovaWindow.createClass(environment, nova)
 		end
 	end
 
-	function class.IsHalloween(window)
-		return nova.Theme.base == "Halloween" and window.BgStyle == "Halloween"
+	-- Normalize old UI snapshots without rewriting unrelated presets or a user's own accent.
+	function class._migrateSeason(_, data)
+		local oldBase = data.base == "Halloween"
+		local oldBackground = data.bgStyle == "Halloween"
+		if not oldBase and not oldBackground and data.preHw == nil and data.hwOn == nil then return data end
+		local copy = table.clone(data)
+		if oldBase then copy.base = "New Year" end
+		if oldBackground then copy.bgStyle = "New Year" end
+		if (oldBase or oldBackground) and type(copy.accent) == "string" and copy.accent:lower():gsub("^#", "") == "ff7a1a" then
+			copy.accent = nova.Theme.Presets.Ruby:ToHex()
+		end
+		if not copy.preNewYear and type(copy.preHw) == "table" and (oldBase or oldBackground) then
+			copy.preNewYear = copy.preHw
+		end
+		copy.preHw, copy.hwOn = nil, nil
+		return copy
 	end
 
-	function class.SetHalloween(window, enabled)
-		nova.trace("SetHalloween")
+	function class.IsNewYear(window)
+		return nova.Theme.base == "New Year" and window.BgStyle == "New Year"
+	end
+
+	function class.SetNewYear(window, enabled)
+		nova.trace("SetNewYear")
 		local state, theme = window.State, nova.Theme
+		if (enabled == true) == window:IsNewYear() then return end
 		if enabled then
-			if not window:IsHalloween() then
-				state.set("preHw", {base = theme.base ~= "Halloween" and theme.base or nil,
-					panel = window.PanelColor and window.PanelColor:ToHex() or nil,
-					accent = theme.tokens.Accent and theme.tokens.Accent:ToHex() or nil,
-					bgStyle = window.BgStyle ~= "Halloween" and window.BgStyle or nil})
-			end
-			window:SetBase("Halloween")
-			window:SetAccent(environment.Color3.fromHex(class.HalloweenAccent))
-			window:SetBackground("Halloween")
+			state.set("preNewYear", {base = theme.base, bgStyle = window.BgStyle,
+				panel = window.PanelColor and window.PanelColor:ToHex(), accent = theme.tokens.Accent:ToHex()})
+			window:SetBase("New Year")
+			window:SetAccent(theme.Presets.Ruby)
+			window:SetBackground("New Year")
 		else
-			local saved = state.get("preHw", nil)
-			if type(saved) ~= "table" then saved = window.HalloweenFallback or {} end
-			window:SetBase(saved.base and saved.base ~= "Custom" and saved.base ~= "Halloween" and saved.base or "Midnight")
+			local saved = state.get("preNewYear", nil)
+			if type(saved) ~= "table" then saved = {} end
+			local base = "Midnight"
+			for _, entry in ipairs(theme.Bases) do
+				if entry[1] == saved.base and saved.base ~= "New Year" then base = saved.base end
+			end
+			window:SetBase(base)
 			if saved.panel then environment.pcall(function() window:SetPanelColor(environment.Color3.fromHex(saved.panel)) end) end
-			if saved.accent then environment.pcall(function() window:SetAccent(environment.Color3.fromHex(saved.accent)) end) end
-			window:SetBackground(saved.bgStyle and saved.bgStyle ~= "Halloween" and saved.bgStyle or "Aurora")
+			local accent = theme.Presets.Crimson
+			if type(saved.accent) == "string" then
+				local ok, color = environment.pcall(environment.Color3.fromHex, saved.accent)
+				if ok then accent = color end
+			end
+			window:SetAccent(accent)
+			local background = saved.bgStyle
+			window:SetBackground(background ~= "New Year" and table.find(class.BackgroundStyles, background) and background or "Aurora")
+			state.set("preNewYear", nil)
 		end
-		state.set("hwOn", enabled and true or false)
-		if window.AppearanceRefs then environment.pcall(function() window:SyncAppearance() end) end
+		if window.SyncAppearance then window:SyncAppearance() end
 	end
 
 	function class.SetPanelColor(window, color)
@@ -12851,7 +13232,7 @@ function NovaWindow.createClass(environment, nova)
 
 	function class.ResetAppearance(window)
 		local keys = {"accent", "radius", "font", "textScale", "scale", "autoFit", "blur", "bgStyle", "bgIntensity", "opacity", "tooltips",
-			"launcher", "base", "cardStyle", "density", "watermark", "keybindList", "sidebarWidth", "panel"}
+			"launcher", "base", "cardStyle", "density", "watermark", "keybindList", "sidebarWidth", "panel", "preNewYear"}
 		for _, key in ipairs(keys) do window.State.data[key] = nil end
 		window.State.save()
 		window.PanelColor = nil
@@ -13131,6 +13512,7 @@ function NovaWindow.createClass(environment, nova)
 		end)
 
 		table.insert(window.HeaderButtons, button)
+		if window.NewYearDecor then window.NewYearDecor.layout() end
 		return button
 	end
 
@@ -13372,7 +13754,7 @@ function NovaWindow.createClass(environment, nova)
 		local chevron = nova.icon({Parent = orb, Icon = "chevron-down", Size = 15, Pos = environment.UDim2.fromScale(0.5, 0.5),
 			Anchor = environment.Vector2.new(0.5, 0.5), Color = "Muted", Z = 30})
 		window.LauncherParts = {btn = button, card = card, orb = orb, orbStroke = orbStroke, chev = chevron, glow = glow,
-			rim = rim, key = key, scale = scale, shadow = shadow}
+			logo = logo, rim = rim, key = key, scale = scale, shadow = shadow}
 
 		local function updateWidth()
 			local width = math.ceil(card.AbsoluteSize.X / math.max(scale.Scale, 0.1))
@@ -13741,7 +14123,7 @@ function NovaWindow.createClass(environment, nova)
 		if window.KbCap == row then return end
 		window:_kbCancel()
 		window.KbCap = row
-		row.keyButton.Text = "вЂ¦"
+		row.keyButton.Text = "…"
 		environment.task.defer(function() if window.KbCap == row then window.Listening = true end end)
 	end
 
@@ -13792,7 +14174,7 @@ function NovaWindow.createClass(environment, nova)
 		row.switch = utility.new("TextLabel", {Name = "Switch", Text = "", BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(1, 0.5),
 			Position = environment.UDim2.new(1, -8, 0.5, 0), Size = environment.UDim2.fromOffset(20, 18), FontFace = nova.Font.Bold(), TextSize = 10,
 			ZIndex = 9, Parent = row.frame})
-		row.keyButton = utility.new("TextButton", {Name = "Key", Text = "вЂ”", AutoButtonColor = false, AnchorPoint = environment.Vector2.new(1, 0.5),
+		row.keyButton = utility.new("TextButton", {Name = "Key", Text = "—", AutoButtonColor = false, AnchorPoint = environment.Vector2.new(1, 0.5),
 			Position = environment.UDim2.new(1, -30, 0.5, 0), Size = environment.UDim2.fromOffset(48, 18), BackgroundColor3 = environment.Color3.new(1, 1, 1),
 			BackgroundTransparency = 0.88, BorderSizePixel = 0, FontFace = nova.Font.Bold(), TextSize = 10, TextColor3 = environment.Color3.new(1, 1, 1),
 			ZIndex = 10, Parent = row.frame})
@@ -13834,11 +14216,11 @@ function NovaWindow.createClass(environment, nova)
 				row.label.TextColor3 = item.on and environment.Color3.new(1, 1, 1) or environment.Color3.fromRGB(200, 203, 214)
 				row.frame.BackgroundColor3 = item.on and nova.Theme.resolve("Accent") or environment.Color3.new(1, 1, 1)
 				row.frame.BackgroundTransparency = item.on and 0.2 or 0.92
-				row.switch.Text = type(item.entry.toggle) == "function" and (item.on and "в—Џ" or "в—‹") or ""
+				row.switch.Text = type(item.entry.toggle) == "function" and (item.on and "●" or "○") or ""
 				row.switch.TextColor3 = item.on and nova.Theme.resolve("Accent") or environment.Color3.fromRGB(200, 203, 214)
 			end
 			if window.KbCap ~= row then
-				local text = item.key and nova.keyName(item.key) or "вЂ”"
+				local text = item.key and nova.keyName(item.key) or "—"
 				if row.keyButton.Text ~= text then row.keyButton.Text = text end
 			end
 		end
@@ -13917,10 +14299,10 @@ function NovaWindow.createClass(environment, nova)
 			FontFace = nova.Font.Bold(), TextSize = 13, ZIndex = 8, Parent = head})
 		local count = utility.new("TextLabel", {Name = "Count", Text = "0/0", BackgroundTransparency = 1, Position = environment.UDim2.new(1, -100, 0, 0),
 			Size = environment.UDim2.fromOffset(40, 32), TextColor3 = environment.Color3.new(1, 1, 1), FontFace = nova.Font.Bold(), TextSize = 10, ZIndex = 8, Parent = head})
-		local edit = utility.new("TextButton", {Name = "Edit", Text = "вњЋ", AutoButtonColor = false, BackgroundTransparency = 1,
+		local edit = utility.new("TextButton", {Name = "Edit", Text = "✎", AutoButtonColor = false, BackgroundTransparency = 1,
 			Position = environment.UDim2.new(1, -55, 0, 0), Size = environment.UDim2.fromOffset(22, 32), TextColor3 = environment.Color3.new(1, 1, 1),
 			FontFace = nova.Font.Bold(), TextSize = 14, Visible = not window.IsTouch, ZIndex = 9, Parent = head})
-		local fold = utility.new("TextButton", {Name = "Fold", Text = "вЊѓ", AutoButtonColor = false, BackgroundTransparency = 1,
+		local fold = utility.new("TextButton", {Name = "Fold", Text = "⌃", AutoButtonColor = false, BackgroundTransparency = 1,
 			Position = environment.UDim2.new(1, -30, 0, 0), Size = environment.UDim2.fromOffset(22, 32), TextColor3 = environment.Color3.new(1, 1, 1),
 			FontFace = nova.Font.Bold(), TextSize = 14, ZIndex = 9, Parent = head})
 		local list = utility.new("ScrollingFrame", {Name = "List", Position = environment.UDim2.fromOffset(0, 32), Size = environment.UDim2.new(1, 0, 1, -32),
@@ -13928,12 +14310,12 @@ function NovaWindow.createClass(environment, nova)
 			CanvasSize = environment.UDim2.new(), AutomaticCanvasSize = environment.Enum.AutomaticSize.Y, ZIndex = 7, Parent = card})
 		utility.list(list, 3)
 		utility.pad(list, 5, 6, 6, 5)
-		local empty = utility.new("TextLabel", {Name = "Empty", Text = "вЂ”", Size = environment.UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
+		local empty = utility.new("TextLabel", {Name = "Empty", Text = "—", Size = environment.UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
 			FontFace = nova.Font.Medium(), TextSize = 11, TextColor3 = environment.Color3.fromRGB(155, 158, 168), LayoutOrder = 1000000, ZIndex = 8, Parent = list})
 		window.KeybindFrame, window.KeybindList, window.KbRows = frame, list, {}
 		window.KbEmpty, window.KbCountLabel = empty, count
 		window.KbEdit, window.KbFold = false, window.State.get("keybindFold", false) == true
-		fold.Text = window.KbFold and "вЊ„" or "вЊѓ"
+		fold.Text = window.KbFold and "⌄" or "⌃"
 		nova.Theme.onChange(function(role)
 			if role ~= "Accent" or window.Destroyed then return end
 			for _, row in window.KbRows do row.on = nil end
@@ -13943,7 +14325,7 @@ function NovaWindow.createClass(environment, nova)
 			nova.Sound.play("click")
 			window:_kbCancel()
 			window.KbEdit = not window.KbEdit
-			if window.KbEdit and window.KbFold then window.KbFold = false; window.State.set("keybindFold", false); fold.Text = "вЊѓ" end
+			if window.KbEdit and window.KbFold then window.KbFold = false; window.State.set("keybindFold", false); fold.Text = "⌃" end
 			window:_kbRebuild()
 		end)
 		fold.MouseButton1Click:Connect(function()
@@ -13952,7 +14334,7 @@ function NovaWindow.createClass(environment, nova)
 			window.KbFold = not window.KbFold
 			if window.KbFold then window.KbEdit = false end
 			window.State.set("keybindFold", window.KbFold)
-			fold.Text = window.KbFold and "вЊ„" or "вЊѓ"
+			fold.Text = window.KbFold and "⌄" or "⌃"
 			window:_kbRebuild()
 		end)
 
@@ -14204,6 +14586,12 @@ function NovaWindow.createClass(environment, nova)
 		end
 
 		window.IsOpen = true
+		window:_syncBackdropMotion()
+		local launch = window.NewYearLaunch
+		if launch and launch.time > 0 and launch.time < 1.39 then launch.exitAt = launch.time end
+		if window.NewYearDecor and window.BgStyle == "New Year" and window.BgConnection then
+			window.NewYearDecor.enter(window.BgTime or 0)
+		end
 		window.OpenToken = (window.OpenToken or 0) + 1
 		local token = window.OpenToken
 		window:_stopGenie()
@@ -14275,6 +14663,8 @@ function NovaWindow.createClass(environment, nova)
 		end
 
 		window.IsOpen = false
+		window:_syncBackdropMotion()
+		window:_endNewYearLaunch()
 		window.OpenToken = (window.OpenToken or 0) + 1
 		local token = window.OpenToken
 		window:ClosePopups()
@@ -14366,6 +14756,7 @@ function NovaWindow.createClass(environment, nova)
 		end
 
 		window.Destroyed = true
+		window:_syncBackdropMotion()
 		window:_blur(false)
 		for _, connection in ipairs(window.Conns) do
 			environment.pcall(function()
@@ -14638,7 +15029,7 @@ function NovaWindow.createClass(environment, nova)
 
 	function class._searchCollect(window)
 		local results = {}
-		local separator = "  вЂє  "
+		local separator = "  ›  "
 		for _, tab in ipairs(window.TabList) do
 			local tabTitle = stripMarkup(tab.Label and tab.Label.Text or tab.Name)
 			local tabHay = searchText(tabTitle .. " " .. tostring(tab.Name))
@@ -15617,14 +16008,16 @@ function NovaSection.createClass(environment, nova)
 			if inline then return end
 			local target = width * 0.44
 			if titleWidth then target = math.max(target, width - (10 + row.Indent) - titleWidth - 36) end
-			target = math.floor(utility.clamp(target, 100, 190))
+			local minimum = math.min(options.MinWidth or 100, math.max(100, width - 74))
+			target = math.floor(utility.clamp(target, minimum, 190))
 			if box.Size.X.Offset ~= target then box.Size = environment.UDim2.fromOffset(target, 30) end
 		end
 		row.Title:GetPropertyChangedSignal("Text"):Connect(measureTitle)
 		row.Title:GetPropertyChangedSignal("FontFace"):Connect(measureTitle)
 		measureTitle()
-		local label = nova.label({Parent = box, Text = "", Font = nova.Font.Medium(), Size = 13, Pos = environment.UDim2.fromOffset(12, 0),
-			Box = environment.UDim2.new(1, -46, 1, 0), Truncate = true, Z = 3})
+		local inset = options.MinWidth and 8 or 12
+		local label = nova.label({Parent = box, Text = "", Font = nova.Font.Medium(), Size = 13, Pos = environment.UDim2.fromOffset(inset, 0),
+			Box = environment.UDim2.new(1, -(inset + 34), 1, 0), Truncate = true, Z = 3})
 		local valueIcon = utility.new("ImageLabel", {Name = "ValueIcon", BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(0, 0.5),
 			Position = environment.UDim2.new(0, 8, 0.5, 0), Size = environment.UDim2.fromOffset(20, 20), ScaleType = environment.Enum.ScaleType.Fit, Visible = false, ZIndex = 3, Parent = box})
 		utility.corner(valueIcon, 5)
@@ -15655,8 +16048,8 @@ function NovaSection.createClass(environment, nova)
 			end
 			if valueIcon.Visible then
 				valueIcon.Visible = false
-				label.Position = environment.UDim2.fromOffset(12, 0)
-				label.Size = environment.UDim2.new(1, -46, 1, 0)
+				label.Position = environment.UDim2.fromOffset(inset, 0)
+				label.Size = environment.UDim2.new(1, -(inset + 34), 1, 0)
 			end
 		end
 		display()
@@ -16662,7 +17055,7 @@ function NovaTab.createClass(environment, nova)
 		end)
 		hit.MouseEnter:Connect(function()
 			if options.Collapsible ~= false then nova.paint(section.Chev, "ImageColor3", "Text", "Quick") end
-			window:ShowTip("Drag out to float В· click to fold")
+			window:ShowTip("Drag out to float · click to fold")
 		end)
 		utility.leave(hit, function()
 			nova.paint(section.Chev, "ImageColor3", "Faint", "Quick")
@@ -17050,1400 +17443,1419 @@ function Translation.create()
 	local translator = {
 		lang = "en", reg = {}, searchRegs = {}, onChange = {},
 		data = {en = {}, ru = {
-			["%d online"] = "%d РІ РёРіСЂРµ",
-			["%dd"] = "%dРґ",
-			["%dh"] = "%dС‡",
-			["%dm"] = "%dРј",
-			["8D Audio"] = "8D Р·РІСѓРє",
-			["A SoundCloud track link, or a DIRECT link to an mp3/ogg file. A download page will not work."] = "РЎСЃС‹Р»РєР° РЅР° С‚СЂРµРє SoundCloud РёР»Рё РџР РЇРњРђРЇ СЃСЃС‹Р»РєР° РЅР° mp3/ogg. РЎС‚СЂР°РЅРёС†Р° СЃРєР°С‡РёРІР°РЅРёСЏ РЅРµ РїРѕРґРѕР№РґС‘С‚.",
-			["A feature doesn't work"] = "Р¤СѓРЅРєС†РёСЏ РЅРµ СЂР°Р±РѕС‚Р°РµС‚",
-			["AA Mode"] = "Р РµР¶РёРј",
-			["About"] = "Рћ С…Р°Р±Рµ",
-			["Abyss"] = "Р‘РµР·РґРЅР°",
-			["Accent preset"] = "РђРєС†РµРЅС‚",
-			["Accent"] = "РђРєС†РµРЅС‚",
-			["Accessories"] = "РђРєСЃРµСЃСЃСѓР°СЂС‹",
-			["Accurate"] = "РўРѕС‡РЅРѕ",
-			["Add Current Link To List"] = "Р”РѕР±Р°РІРёС‚СЊ СЃСЃС‹Р»РєСѓ РІ СЃРїРёСЃРѕРє",
-			["Add Song"] = "Р”РѕР±Р°РІРёС‚СЊ С‚СЂРµРє",
-			["Add all"] = "Р”РѕР±Р°РІРёС‚СЊ РІСЃРµ",
-			["Add to saved"] = "Р’ РёР·Р±СЂР°РЅРЅРѕРµ",
-			["Add"] = "Р”РѕР±Р°РІРёС‚СЊ",
-			["Added to My configs"] = "Р”РѕР±Р°РІР»РµРЅ РІ РњРѕРё РєРѕРЅС„РёРіРё",
-			["Added to favorites"] = "Р”РѕР±Р°РІР»РµРЅРѕ РІ РёР·Р±СЂР°РЅРЅРѕРµ",
-			["Added"] = "Р”РѕР±Р°РІР»РµРЅРѕ",
-			["Admin secret (paste once)"] = "РЎРµРєСЂРµС‚ Р°РґРјРёРЅР° (РІСЃС‚Р°РІРёС‚СЊ РѕРґРёРЅ СЂР°Р·)",
-			["After Hours"] = "РџРѕСЃР»Рµ РїРѕР»СѓРЅРѕС‡Рё",
-			["Aim & combat"] = "РђРёРј Рё Р±РѕР№",
-			["Aim Debug"] = "Р”РµР±Р°Рі Р°РёРјР°",
-			["Aim Version"] = "Р’РµСЂСЃРёСЏ Р°РёРјР°",
-			["AimBot FOV"] = "РљСЂСѓРі Р°РёРјР° (FOV)",
-			["AimBot Type"] = "РўРёРї Р°РёРјР±РѕС‚Р°",
-			["AimBot"] = "РђРёРјР±РѕС‚",
-			["Air Dance"] = "Р‘РµР·СѓРјРёРµ",
-			["Air"] = "Р’РѕР·РґСѓС…",
-			["All your settings will be reset to the script's default config. Saved configs stay."] = "Р’СЃРµ С‚РІРѕРё РЅР°СЃС‚СЂРѕР№РєРё СЃР±СЂРѕСЃСЏС‚СЃСЏ РЅР° РєРѕРЅС„РёРі СЃРєСЂРёРїС‚Р° РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ. РЎРѕС…СЂР°РЅС‘РЅРЅС‹Рµ РєРѕРЅС„РёРіРё РѕСЃС‚Р°РЅСѓС‚СЃСЏ.",
-			["All"] = "Р’СЃРµ",
-			["Already in the list"] = "РЈР¶Рµ РІ СЃРїРёСЃРєРµ",
-			["Already sent"] = "РЈР¶Рµ РѕС‚РїСЂР°РІР»РµРЅРѕ",
-			["Amber Glow"] = "РЇРЅС‚Р°СЂРЅС‹Р№",
-			["Ambient level"] = "РЈСЂРѕРІРµРЅСЊ С„РѕРЅР°",
-			["Ambient light"] = "РћРєСЂСѓР¶Р°СЋС‰РёР№ СЃРІРµС‚",
-			["Ambient tint"] = "РћС‚С‚РµРЅРѕРє С„РѕРЅР°",
-			["Angel Aura"] = "РђСѓСЂР°: РђРЅРіРµР»",
-			["Angel Wings Aura"] = "РђРЅРіРµР»СЊСЃРєРёРµ РєСЂС‹Р»СЊСЏ (Р°СѓСЂР°)",
-			["Animated Window"] = "РђРЅРёРјР°С†РёСЏ РѕРєРЅР°",
-			["Animation Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ Р°РЅРёРјР°С†РёРё",
-			["Animation combo"] = "РљРѕРјР±Рѕ Р°РЅРёРјР°С†РёР№",
-			["Animation options"] = "РќР°СЃС‚СЂРѕР№РєРё Р°РЅРёРјР°С†РёРё",
-			["Animation packs"] = "РџР°РєРё Р°РЅРёРјР°С†РёР№",
-			["Animation"] = "РђРЅРёРјР°С†РёСЏ",
-			["Animations"] = "РђРЅРёРјР°С†РёРё",
-			["Anime"] = "РђРЅРёРјРµ",
-			["Anti AFK"] = "РђРЅС‚Рё-AFK",
-			["Anti Aim"] = "РђРЅС‚Рё-Р°РёРј",
-			["Anti Coin"] = "РђРЅС‚Рё-РјРѕРЅРµС‚С‹",
-			["Anti Steal on night"] = "РђРЅС‚Рё-РєСЂР°Р¶Р° РЅРѕС‡СЊСЋ",
-			["Anti-Aim"] = "РђРЅС‚Рё-Р°РёРј",
-			["Anti-Fling"] = "РђРЅС‚Рё-С„Р»РёРЅРі",
-			["Anti-Glare (Darken)"] = "РђРЅС‚Рё-Р±Р»РёРє (Р·Р°С‚РµРјРЅРµРЅРёРµ)",
-			["Anti-Glare"] = "РђРЅС‚РёР±Р»РёРє",
-			["Any"] = "Р›СЋР±Р°СЏ",
-			["Appearance reset"] = "Р’РЅРµС€РЅРёР№ РІРёРґ СЃР±СЂРѕС€РµРЅ",
-			["Appearance"] = "Р’РЅРµС€РЅРёР№ РІРёРґ",
-			["Apply look"] = "РџСЂРёРјРµРЅРёС‚СЊ РѕР±СЂР°Р·",
-			["Apply"] = "РџСЂРёРјРµРЅРёС‚СЊ",
-			["Applying"] = "РџСЂРёРјРµРЅСЏСЋ",
-			["Arctic"] = "РђСЂРєС‚РёРєР°",
-			["Arms"] = "Р СѓРєРё",
-			["Ash Gray"] = "РџРµРїРµР»СЊРЅС‹Р№",
-			["Atmosphere"] = "РђС‚РјРѕСЃС„РµСЂР°",
-			["Audio Effects"] = "Р­С„С„РµРєС‚С‹ Р·РІСѓРєР°",
-			["Aura Radius"] = "Р Р°РґРёСѓСЃ Р°СѓСЂС‹",
-			["Auras"] = "РђСѓСЂС‹",
-			["Auto Bomb Jump Button"] = "РљРЅРѕРїРєР° Р±РѕРјР±Р°-РїСЂС‹Р¶РєР°",
-			["Auto Bomb Jump"] = "Р‘РѕРјР±Р°-РїСЂС‹Р¶РѕРє",
-			["Auto Buy"] = "РђРІС‚РѕРїРѕРєСѓРїРєР°",
-			["Auto Collect Event Seeds"] = "РђРІС‚РѕСЃР±РѕСЂ РёРІРµРЅС‚-СЃРµРјСЏРЅ",
-			["Auto Delay"] = "РђРІС‚Рѕ-Р·Р°РґРµСЂР¶РєР°",
-			["Auto Emote"] = "РђРІС‚Рѕ СЌРјРѕС†РёСЏ",
-			["Auto Equip Toy"] = "РђРІС‚Рѕ-РёРіСЂСѓС€РєРё РІ СЃР»РѕС‚С‹",
-			["Auto Farm with Coin and Role modes: wins, murderer kills and EXP. On phones: on-screen buttons in three styles, Double Tap Lock, Fly, Bhop, NoClip, Speed and more, plus safe two-finger dragging. New fly and walk speed methods, Wall Hop, better invisibility, an optimizer, an FPS and ping widget, and Russian and Ukrainian."] = "РђРІС‚РѕС„Р°СЂРј СЃ СЂРµР¶РёРјР°РјРё Coin Рё Role: РїРѕР±РµРґС‹, РєРёР»С‹ РјР°СЂРґРµСЂРѕРј Рё EXP. РќР° С‚РµР»РµС„РѕРЅРµ: СЌРєСЂР°РЅРЅС‹Рµ РєРЅРѕРїРєРё РІ С‚СЂС‘С… СЃС‚РёР»СЏС…, Double Tap Lock, Fly, Bhop, NoClip, Speed Рё РґСЂСѓРіРёРµ, РїР»СЋСЃ РїРµСЂРµС‚Р°СЃРєРёРІР°РЅРёРµ РґРІСѓРјСЏ РїР°Р»СЊС†Р°РјРё Р±РµР· РіР»СЋРєРѕРІ. РќРѕРІС‹Рµ РјРµС‚РѕРґС‹ РїРѕР»С‘С‚Р° Рё СЃРєРѕСЂРѕСЃС‚Рё, Wall Hop, СѓР»СѓС‡С€РµРЅРЅР°СЏ РЅРµРІРёРґРёРјРѕСЃС‚СЊ, РѕРїС‚РёРјРёР·Р°С‚РѕСЂ, РІРёРґР¶РµС‚ FPS Рё РїРёРЅРіР°, СЂСѓСЃСЃРєРёР№ Рё СѓРєСЂР°РёРЅСЃРєРёР№ СЏР·С‹Рє.",
-			["Auto Farm"] = "РђРІС‚РѕС„Р°СЂРј",
-			["Auto Fling Sheriff"] = "РђРІС‚Рѕ-С„Р»РёРЅРі С€РµСЂРёС„Р°",
-			["Auto Fling"] = "РђРІС‚Рѕ-С„Р»РёРЅРі",
-			["Auto Harvest"] = "РђРІС‚РѕСЃР±РѕСЂ",
-			["Auto Kill Murder"] = "РђРІС‚Рѕ СѓР±РёР№СЃС‚РІРѕ РјР°СЂРґРµСЂР°",
-			["Auto Kill"] = "РђРІС‚Рѕ СѓР±РёР№СЃС‚РІРѕ",
-			["Auto Open"] = "РђРІС‚Рѕ-РѕС‚РєСЂС‹С‚РёРµ",
-			["Auto Pickup Gun"] = "РђРІС‚Рѕ РїРѕРґР±РѕСЂ РїРёСЃС‚РѕР»РµС‚Р°",
-			["Auto Plant"] = "РђРІС‚РѕРїРѕСЃР°РґРєР°",
-			["Auto Play on Round Start"] = "РђРІС‚Рѕ-РјСѓР·С‹РєР° РІ РЅР°С‡Р°Р»Рµ СЂР°СѓРЅРґР°",
-			["Auto Rejoin on Kick"] = "РђРІС‚Рѕ-РїРµСЂРµР·Р°С…РѕРґ РїСЂРё РєРёРєРµ",
-			["Auto Sell"] = "РђРІС‚РѕРїСЂРѕРґР°Р¶Р°",
-			["Auto Shoot Murder"] = "РђРІС‚Рѕ РІС‹СЃС‚СЂРµР» РІ РјР°СЂРґРµСЂР°",
-			["Auto Shoot"] = "РђРІС‚Рѕ СЃС‚СЂРµР»СЊР±Р°",
-			["Auto Steal on Night"] = "РђРІС‚РѕРєСЂР°Р¶Р° РЅРѕС‡СЊСЋ",
-			["Auto Steal"] = "РђРІС‚РѕРєСЂР°Р¶Р°",
-			["Auto farm, session stats and trading"] = "РђРІС‚РѕС„Р°СЂРј, СЃС‚Р°С‚РёСЃС‚РёРєР° Рё С‚СЂРµР№Рґ",
-			["Auto"] = "РђРІС‚Рѕ",
-			["Auto-Fling Murder after respawn"] = "РђРІС‚Рѕ-С„Р»РёРЅРі РјР°СЂРґРµСЂР° РїРѕСЃР»Рµ СЂРµСЃРїР°РІРЅР°",
-			["Auto-Fling"] = "РђРІС‚Рѕ-С„Р»РёРЅРі",
-			["Auto-Respawn on full bag"] = "РђРІС‚Рѕ-СЂРµСЃРїР°РІРЅ РїСЂРё РїРѕР»РЅРѕРј РјРµС€РєРµ",
-			["Auto-Respawn"] = "РђРІС‚Рѕ-СЂРµСЃРїР°РІРЅ",
-			["Auto-load on respawn"] = "РђРІС‚Рѕ-Р·Р°РіСЂСѓР·РєР° РїСЂРё СЂРµСЃРїР°РІРЅРµ",
-			["Avoid Murderer"] = "РР·Р±РµРіР°С‚СЊ СѓР±РёР№С†Сѓ",
-			["BETA"] = "Р‘Р•РўРђ",
-			["BG Image Transparency"] = "РџСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ С„РѕРЅР°",
-			["Back"] = "РќР°Р·Р°Рґ",
-			["Background Saver"] = "Р­РєРѕРЅРѕРјРёСЏ РІ С„РѕРЅРµ",
-			["Background Strength"] = "РЇСЂРєРѕСЃС‚СЊ С„РѕРЅР°",
-			["Background intensity"] = "РЇСЂРєРѕСЃС‚СЊ С„РѕРЅР°",
-			["Background"] = "Р¤РѕРЅ",
-			["Backtrack Color"] = "Р‘СЌРєС‚СЂРµРє: С†РІРµС‚",
-			["Backtrack Style"] = "Р‘СЌРєС‚СЂРµРє: СЃС‚РёР»СЊ",
-			["Backtrack"] = "Р‘СЌРєС‚СЂРµРє",
-			["Backwards"] = "РЎРїРёРЅРѕР№",
-			["Bad config data"] = "РљРѕРЅС„РёРі РїРѕРІСЂРµР¶РґС‘РЅ",
-			["Bad words are not allowed"] = "РњР°С‚ Р·Р°РїСЂРµС‰С‘РЅ",
-			["Balance"] = "Р‘Р°Р»Р°РЅСЃ",
-			["Ban author"] = "Р—Р°Р±Р°РЅРёС‚СЊ Р°РІС‚РѕСЂР°",
-			["Base theme"] = "РћСЃРЅРѕРІР° С‚РµРјС‹",
-			["Bass Boost"] = "Р‘Р°СЃ Р±СѓСЃС‚",
-			["Bass"] = "Р‘Р°СЃС‹",
-			["Beams"] = "Р›СѓС‡Рё",
-			["Behavior"] = "РџРѕРІРµРґРµРЅРёРµ",
-			["Bhop Button"] = "РљРЅРѕРїРєР° Р±С…РѕРїР°",
+			["%d online"] = "%d в игре",
+			["%dd"] = "%dд",
+			["%dh"] = "%dч",
+			["%dm"] = "%dм",
+			["8D Audio"] = "8D звук",
+			["A SoundCloud track link, or a DIRECT link to an mp3/ogg file. A download page will not work."] = "Ссылка на трек SoundCloud или ПРЯМАЯ ссылка на mp3/ogg. Страница скачивания не подойдёт.",
+			["A feature doesn't work"] = "Функция не работает",
+			["AA Mode"] = "Режим",
+			["About"] = "О хабе",
+			["Abyss"] = "Бездна",
+			["Accent preset"] = "Акцент",
+			["Accent"] = "Акцент",
+			["Accessories"] = "Аксессуары",
+			["Accurate"] = "Точно",
+			["Add Current Link To List"] = "Добавить ссылку в список",
+			["Add Song"] = "Добавить трек",
+			["Add all"] = "Добавить все",
+			["Add to saved"] = "В избранное",
+			["Add"] = "Добавить",
+			["Added to My configs"] = "Добавлен в Мои конфиги",
+			["Added to favorites"] = "Добавлено в избранное",
+			["Added"] = "Добавлено",
+			["Admin secret (paste once)"] = "Секрет админа (вставить один раз)",
+			["After Hours"] = "После полуночи",
+			["Aim & combat"] = "Аим и бой",
+			["Aim Debug"] = "Дебаг аима",
+			["Aim Version"] = "Версия аима",
+			["AimBot FOV"] = "Круг аима (FOV)",
+			["AimBot Type"] = "Тип аимбота",
+			["AimBot"] = "Аимбот",
+			["Air Dance"] = "Безумие",
+			["Air"] = "Воздух",
+			["All your settings will be reset to the script's default config. Saved configs stay."] = "Все твои настройки сбросятся на конфиг скрипта по умолчанию. Сохранённые конфиги останутся.",
+			["All"] = "Все",
+			["Already in the list"] = "Уже в списке",
+			["Already sent"] = "Уже отправлено",
+			["Amber Glow"] = "Янтарный",
+			["Ambient level"] = "Уровень фона",
+			["Ambient light"] = "Окружающий свет",
+			["Ambient tint"] = "Оттенок фона",
+			["Angel Aura"] = "Аура: Ангел",
+			["Angel Wings Aura"] = "Ангельские крылья (аура)",
+			["Animated Window"] = "Анимация окна",
+			["Animation Speed"] = "Скорость анимации",
+			["Animation combo"] = "Комбо анимаций",
+			["Animation options"] = "Настройки анимации",
+			["Animation packs"] = "Паки анимаций",
+			["Animation"] = "Анимация",
+			["Animations"] = "Анимации",
+			["Anime"] = "Аниме",
+			["Anti AFK"] = "Анти-AFK",
+			["Anti Aim"] = "Анти-аим",
+			["Anti Coin"] = "Анти-монеты",
+			["Anti Steal on night"] = "Анти-кража ночью",
+			["Anti-Aim"] = "Анти-аим",
+			["Anti-Fling"] = "Анти-флинг",
+			["Anti-Glare (Darken)"] = "Анти-блик (затемнение)",
+			["Anti-Glare"] = "Антиблик",
+			["Any"] = "Любая",
+			["Appearance reset"] = "Внешний вид сброшен",
+			["Appearance"] = "Внешний вид",
+			["Apply look"] = "Применить образ",
+			["Apply"] = "Применить",
+			["Applying"] = "Применяю",
+			["Arctic"] = "Арктика",
+			["Arms"] = "Руки",
+			["Ash Gray"] = "Пепельный",
+			["Atmosphere"] = "Атмосфера",
+			["Audio Effects"] = "Эффекты звука",
+			["Aura Radius"] = "Радиус ауры",
+			["Auras"] = "Ауры",
+			["Auto Bomb Jump Button"] = "Кнопка бомба-прыжка",
+			["Auto Bomb Jump"] = "Бомба-прыжок",
+			["Auto Buy"] = "Автопокупка",
+			["Auto Collect Event Seeds"] = "Автосбор ивент-семян",
+			["Auto Delay"] = "Авто-задержка",
+			["Auto Emote"] = "Авто эмоция",
+			["Auto Equip Toy"] = "Авто-игрушки в слоты",
+			["Auto Farm with Coin and Role modes: wins, murderer kills and EXP. On phones: on-screen buttons in three styles, Double Tap Lock, Fly, Bhop, NoClip, Speed and more, plus safe two-finger dragging. New fly and walk speed methods, Wall Hop, better invisibility, an optimizer, an FPS and ping widget, and Russian and Ukrainian."] = "Автофарм с режимами Coin и Role: победы, килы мардером и EXP. На телефоне: экранные кнопки в трёх стилях, Double Tap Lock, Fly, Bhop, NoClip, Speed и другие, плюс перетаскивание двумя пальцами без глюков. Новые методы полёта и скорости, Wall Hop, улучшенная невидимость, оптимизатор, виджет FPS и пинга, русский и украинский язык.",
+			["Auto Farm"] = "Автофарм",
+			["Auto Fling Sheriff"] = "Авто-флинг шерифа",
+			["Auto Fling"] = "Авто-флинг",
+			["Auto Harvest"] = "Автосбор",
+			["Auto Kill Murder"] = "Авто убийство мардера",
+			["Auto Kill"] = "Авто убийство",
+			["Auto Open"] = "Авто-открытие",
+			["Auto Pickup Gun"] = "Авто подбор пистолета",
+			["Auto Plant"] = "Автопосадка",
+			["Auto Play on Round Start"] = "Авто-музыка в начале раунда",
+			["Auto Rejoin on Kick"] = "Авто-перезаход при кике",
+			["Auto Sell"] = "Автопродажа",
+			["Auto Shoot Murder"] = "Авто выстрел в мардера",
+			["Auto Shoot"] = "Авто стрельба",
+			["Auto Steal on Night"] = "Автокража ночью",
+			["Auto Steal"] = "Автокража",
+			["Auto farm, session stats and trading"] = "Автофарм, статистика и трейд",
+			["Auto"] = "Авто",
+			["Auto-Fling Murder after respawn"] = "Авто-флинг мардера после респавна",
+			["Auto-Fling"] = "Авто-флинг",
+			["Auto-Respawn on full bag"] = "Авто-респавн при полном мешке",
+			["Auto-Respawn"] = "Авто-респавн",
+			["Auto-load on respawn"] = "Авто-загрузка при респавне",
+			["Avoid Murderer"] = "Избегать убийцу",
+			["BETA"] = "БЕТА",
+			["BG Image Transparency"] = "Прозрачность фона",
+			["Back"] = "Назад",
+			["Background Saver"] = "Экономия в фоне",
+			["Background Strength"] = "Яркость фона",
+			["Background intensity"] = "Яркость фона",
+			["Background"] = "Фон",
+			["Backtrack Color"] = "Бэктрек: цвет",
+			["Backtrack Style"] = "Бэктрек: стиль",
+			["Backtrack"] = "Бэктрек",
+			["Backwards"] = "Спиной",
+			["Bad config data"] = "Конфиг повреждён",
+			["Bad words are not allowed"] = "Мат запрещён",
+			["Balance"] = "Баланс",
+			["Ban author"] = "Забанить автора",
+			["Base theme"] = "Основа темы",
+			["Bass Boost"] = "Бас буст",
+			["Bass"] = "Басы",
+			["Beams"] = "Лучи",
+			["Behavior"] = "Поведение",
+			["Bhop Button"] = "Кнопка бхопа",
 			["Bhop Key"] = "Bhop",
-			["Bhop Power"] = "РЎРёР»Р° Р±С…РѕРїР°",
-			["Bhop Sound"] = "Р—РІСѓРє Р±С…РѕРїР°",
-			["Bhop"] = "Р‘С…РѕРї",
-			["Bhop: OFF"] = "Р‘С…РѕРї: Р’Р«РљР›",
-			["Bind"] = "Р‘РёРЅРґ",
-			["Black"] = "Р§С‘СЂРЅС‹Р№",
-			["Blood Moon"] = "РљСЂРѕРІР°РІР°СЏ Р»СѓРЅР°",
-			["Blood Red"] = "РљСЂРѕРІР°РІС‹Р№",
-			["Bloom"] = "РЎРІРµС‡РµРЅРёРµ",
-			["Blue"] = "РЎРёРЅРёР№",
-			["Blur Strength"] = "РЎРёР»Р° СЂР°Р·РјС‹С‚РёСЏ",
-			["Blur background"] = "Р Р°Р·РјС‹С‚РёРµ С„РѕРЅР°",
-			["Blur behind menu"] = "Р Р°Р·РјС‹С‚РёРµ Р·Р° РјРµРЅСЋ",
-			["Blur strength"] = "РЎРёР»Р° СЂР°Р·РјС‹С‚РёСЏ",
-			["Blur"] = "Р Р°Р·РјС‹С‚РёРµ",
-			["Blurs the game behind the menu"] = "Р Р°Р·РјС‹РІР°РµС‚ РёРіСЂСѓ Р·Р° РјРµРЅСЋ",
-			["Bomb Jump"] = "Р‘РѕРјР±Р°-РїСЂС‹Р¶РѕРє",
-			["Boombox"] = "Р‘СѓРјР±РѕРєСЃ",
-			["Bottom"] = "РЎРЅРёР·Сѓ",
-			["Bounce"] = "РџСЂС‹Р¶РєРё",
-			["Box Brightness"] = "РЇСЂРєРѕСЃС‚СЊ Р±РѕРєСЃР°",
-			["Box Color"] = "Р¦РІРµС‚ Р±РѕРєСЃР°",
-			["Box ESP"] = "РњРµС‚РєРё: СЂР°РјРєР°",
-			["Box Own Color"] = "РЎРІРѕР№ С†РІРµС‚ Р±РѕРєСЃР°",
-			["Box Saturation"] = "РќР°СЃС‹С‰РµРЅРЅРѕСЃС‚СЊ Р±РѕРєСЃР°",
-			["Box"] = "РљРµР№СЃ",
-			["Boxes"] = "РљРµР№СЃС‹",
-			["Break Dance"] = "Р‘СЂРµР№Рє",
-			["Brightness"] = "РЇСЂРєРѕСЃС‚СЊ",
-			["Browse and share configs"] = "РљРѕРЅС„РёРіРё РѕС‚ РёРіСЂРѕРєРѕРІ",
-			["Bubbles"] = "РџСѓР·С‹СЂРё",
-			["Bullet Tracers"] = "РўСЂРµР№СЃРµСЂС‹ РїСѓР»СЊ",
-			["Bundles"] = "Р‘Р°РЅРґР»С‹",
-			["Buttons Style"] = "РЎС‚РёР»СЊ РєРЅРѕРїРѕРє",
-			["Bye"] = "РџРѕРєР°",
-			["Camera Flick"] = "Р¤Р»РёРє РєР°РјРµСЂРѕР№",
-			["Cancel"] = "РћС‚РјРµРЅР°",
-			["Candies"] = "РљРѕРЅС„РµС‚С‹",
-			["Card style"] = "РЎС‚РёР»СЊ РєР°СЂС‚РѕС‡РµРє",
-			["Cards"] = "РљР°СЂС‚С‹",
-			["Catalog error (rate limit?). Try again."] = "РћС€РёР±РєР° РєР°С‚Р°Р»РѕРіР° (Р»РёРјРёС‚ Р·Р°РїСЂРѕСЃРѕРІ?). РџРѕРїСЂРѕР±СѓР№ РµС‰С‘ СЂР°Р·.",
-			["Center"] = "РџРѕ С†РµРЅС‚СЂСѓ",
-			["Chams (through walls)"] = "Р§Р°РјСЃС‹ (СЃРєРІРѕР·СЊ СЃС‚РµРЅС‹)",
-			["Chams B"] = "Р§Р°РјСЃС‹ B",
-			["Chams Brightness"] = "РЇСЂРєРѕСЃС‚СЊ С‡Р°РјСЃРѕРІ",
-			["Chams Color"] = "Р¦РІРµС‚ С‡Р°РјСЃРѕРІ",
-			["Chams G"] = "Р§Р°РјСЃС‹ G",
-			["Chams R"] = "Р§Р°РјСЃС‹ R",
-			["Chams"] = "Р§Р°РјСЃС‹",
-			["Chat"] = "Р§Р°С‚",
-			["Check Link"] = "РџСЂРѕРІРµСЂРёС‚СЊ СЃСЃС‹Р»РєСѓ",
-			["Check failed (network)."] = "РџСЂРѕРІРµСЂРєР° РЅРµ РїСЂРѕС€Р»Р° (СЃРµС‚СЊ).",
-			["Checking the file..."] = "РџСЂРѕРІРµСЂСЏСЋ С„Р°Р№Р»...",
-			["Checking the link..."] = "РџСЂРѕРІРµСЂСЏСЋ СЃСЃС‹Р»РєСѓ...",
-			["Checking..."] = "РџСЂРѕРІРµСЂСЏСЋ...",
-			["Chipmunk"] = "Р‘СѓСЂСѓРЅРґСѓРє",
-			["Cinematic Film"] = "РљРёРЅРѕС„РёР»СЊРј",
-			["Cinematic"] = "РљРёРЅРѕ",
-			["Classic"] = "РљР»Р°СЃСЃРёРєР°",
-			["Clear All"] = "РћС‡РёСЃС‚РёС‚СЊ РІСЃС‘",
-			["Clear combo"] = "РћС‡РёСЃС‚РёС‚СЊ РєРѕРјР±Рѕ",
-			["Clear history"] = "РћС‡РёСЃС‚РёС‚СЊ РёСЃС‚РѕСЂРёСЋ",
-			["Clear"] = "РћС‡РёСЃС‚РёС‚СЊ",
-			["Click Fling"] = "РљР»РёРє-С„Р»РёРЅРі",
-			["Click Hump"] = "РљР»РёРє-С…Р°РјРї",
-			["Click again to confirm"] = "РќР°Р¶РјРё РµС‰С‘ СЂР°Р· РґР»СЏ РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ",
-			["Climb"] = "Р›Р°Р·Р°РЅРёРµ",
-			["Clipboard unavailable"] = "Р‘СѓС„РµСЂ РѕР±РјРµРЅР° РЅРµРґРѕСЃС‚СѓРїРµРЅ",
-			["Close"] = "Р—Р°РєСЂС‹С‚СЊ",
-			["Clothes"] = "РћРґРµР¶РґР°",
-			["Cloud cover"] = "РџРѕРєСЂС‹С‚РёРµ РѕР±Р»Р°РєРѕРІ",
-			["Cloud density"] = "РџР»РѕС‚РЅРѕСЃС‚СЊ РѕР±Р»Р°РєРѕРІ",
-			["Clouds"] = "РћР±Р»Р°РєР°",
-			["Coin leaked, strict mode on"] = "РњРѕРЅРµС‚Р° Р·Р°СЃС‡РёС‚Р°Р»Р°СЃСЊ, РІРєР»СЋС‡РµРЅР° Р¶С‘СЃС‚РєР°СЏ Р·Р°С‰РёС‚Р°",
-			["Coin"] = "РњРѕРЅРµС‚С‹",
-			["Coins / day"] = "РњРѕРЅРµС‚ / РґРµРЅСЊ",
-			["Coins"] = "РњРѕРЅРµС‚С‹",
-			["Collapse sidebar"] = "РЎРІРµСЂРЅСѓС‚СЊ РїР°РЅРµР»СЊ",
-			["Collect hold time (sec)"] = "Р’СЂРµРјСЏ СѓРґРµСЂР¶Р°РЅРёСЏ СЃР±РѕСЂР° (СЃРµРє)",
-			["Color Target"] = "Р¦РµР»СЊ РѕРєСЂР°СЃРєРё",
-			["Color grading"] = "Р¦РІРµС‚РѕРєРѕСЂСЂРµРєС†РёСЏ",
-			["Color"] = "Р¦РІРµС‚",
-			["Colorpicker"] = "РљРѕР»РѕСЂРїРёРєРµСЂ",
-			["Combat"] = "Р‘РѕР№",
-			["Community"] = "РЎРѕРѕР±С‰РµСЃС‚РІРѕ",
-			["Compact sidebar"] = "РЈР·РєР°СЏ РїР°РЅРµР»СЊ",
-			["Competitive"] = "РЎРѕСЂРµРІРЅРѕРІР°С‚РµР»СЊРЅС‹Р№",
-			["Concert"] = "РљРѕРЅС†РµСЂС‚",
-			["Config Hub"] = "РҐР°Р± РєРѕРЅС„РёРіРѕРІ",
-			["Config applied"] = "РљРѕРЅС„РёРі РїСЂРёРјРµРЅС‘РЅ",
-			["Config created"] = "РљРѕРЅС„РёРі СЃРѕР·РґР°РЅ",
-			["Config deleted"] = "РљРѕРЅС„РёРі СѓРґР°Р»С‘РЅ",
-			["Config imported"] = "РљРѕРЅС„РёРі РёРјРїРѕСЂС‚РёСЂРѕРІР°РЅ",
-			["Config is gone"] = "РљРѕРЅС„РёРі СѓРґР°Р»С‘РЅ",
-			["Config is too big"] = "РљРѕРЅС„РёРі СЃР»РёС€РєРѕРј Р±РѕР»СЊС€РѕР№",
-			["Config key"] = "РљР»СЋС‡ РєРѕРЅС„РёРіР°",
-			["Config not found"] = "РљРѕРЅС„РёРі РЅРµ РЅР°Р№РґРµРЅ",
-			["Config saved"] = "РљРѕРЅС„РёРі СЃРѕС…СЂР°РЅС‘РЅ",
-			["Config"] = "РљРѕРЅС„РёРі",
-			["Configs"] = "РљРѕРЅС„РёРіРё",
-			["Connecting"] = "РџРѕРґРєР»СЋС‡РµРЅРёРµ",
-			["Contrast"] = "РљРѕРЅС‚СЂР°СЃС‚",
-			["Copied ID "] = "ID СЃРєРѕРїРёСЂРѕРІР°РЅ ",
-			["Copied!"] = "РЎРєРѕРїРёСЂРѕРІР°РЅРѕ!",
-			["Copy Discord Link"] = "РЎРєРѕРїРёСЂРѕРІР°С‚СЊ СЃСЃС‹Р»РєСѓ Discord",
-			["Copy HWID"] = "РЎРєРѕРїРёСЂРѕРІР°С‚СЊ HWID",
-			["Copy Job ID"] = "РљРѕРїРёСЂРѕРІР°С‚СЊ Job ID",
-			["Copy key"] = "РЎРєРѕРїРёСЂРѕРІР°С‚СЊ РєР»СЋС‡",
-			["Corner radius"] = "РЎРєСЂСѓРіР»РµРЅРёРµ СѓРіР»РѕРІ",
-			["Corners"] = "РЈРіР»С‹",
-			["Could not load the track"] = "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ С‚СЂРµРє",
-			["Could not resolve that track (private, geo-blocked or removed?)."] = "РўСЂРµРє РЅРµ РѕС‚РєСЂС‹Р»СЃСЏ (РїСЂРёРІР°С‚РЅС‹Р№, Р·Р°Р±Р»РѕРєРёСЂРѕРІР°РЅ РїРѕ СЂРµРіРёРѕРЅСѓ РёР»Рё СѓРґР°Р»С‘РЅ?).",
-			["Could not verify account, try later"] = "РќРµ СѓРґР°Р»РѕСЃСЊ РїСЂРѕРІРµСЂРёС‚СЊ Р°РєРєР°СѓРЅС‚, РїРѕРїСЂРѕР±СѓР№ РїРѕР·Р¶Рµ",
-			["Couldn't join this server"] = "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°Р№С‚Рё РЅР° СЃРµСЂРІРµСЂ",
-			["Couldn't load the image"] = "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ С„РѕС‚Рѕ",
-			["Create Config"] = "РЎРѕР·РґР°С‚СЊ РєРѕРЅС„РёРі",
-			["Create a config in Settings first"] = "РЎРЅР°С‡Р°Р»Р° СЃРѕР·РґР°Р№ РєРѕРЅС„РёРі РІ РќР°СЃС‚СЂРѕР№РєР°С…",
-			["Create a config or import one by key below."] = "РЎРѕР·РґР°Р№ РєРѕРЅС„РёРі РёР»Рё РёРјРїРѕСЂС‚РёСЂСѓР№ РїРѕ РєР»СЋС‡Сѓ РЅРёР¶Рµ.",
-			["Create config"] = "РЎРѕР·РґР°С‚СЊ РєРѕРЅС„РёРі",
-			["Crosshair"] = "РџСЂРёС†РµР»",
-			["Cubes"] = "РљСѓР±С‹",
-			["Cursor Brightness"] = "РЇСЂРєРѕСЃС‚СЊ РєСѓСЂСЃРѕСЂР°",
-			["Cursor Color"] = "Р¦РІРµС‚ РєСѓСЂСЃРѕСЂР°",
-			["Cursor"] = "РљСѓСЂСЃРѕСЂ",
-			["Custom Color"] = "РЎРІРѕР№ С†РІРµС‚",
-			["Custom Cursor"] = "РљР°СЃС‚РѕРј РєСѓСЂСЃРѕСЂ",
-			["Custom Skies"] = "РљР°СЃС‚РѕРј РЅРµР±Рѕ",
-			["Custom Sounds"] = "РљР°СЃС‚РѕРј Р·РІСѓРєРё",
-			["Custom accent"] = "РЎРІРѕР№ Р°РєС†РµРЅС‚",
-			["Custom"] = "РЎРІРѕР№",
-			["Cyan"] = "Р“РѕР»СѓР±РѕР№",
-			["Cyanic"] = "Р¦РёР°РЅ",
-			["Cyberpunk"] = "РљРёР±РµСЂРїР°РЅРє",
-			["Daily limit reached"] = "Р›РёРјРёС‚ С‚СЂРµРєРѕРІ РЅР° СЃРµРіРѕРґРЅСЏ",
-			["Dark Fog"] = "РўС‘РјРЅС‹Р№ С‚СѓРјР°РЅ",
-			["Dark"] = "РўСЊРјР°",
-			["Darken"] = "Р—Р°С‚РµРјРЅРµРЅРёРµ",
-			["Dashed"] = "РџСѓРЅРєС‚РёСЂ",
-			["Day"] = "Р”РµРЅСЊ",
-			["Dead"] = "РњС‘СЂС‚РІ",
-			["Deep Ocean"] = "Р“Р»СѓР±РѕРєРёР№ РѕРєРµР°РЅ",
-			["Deep Sea"] = "Р“Р»СѓР±РёРЅР°",
-			["Deep Violet"] = "РўС‘РјРЅРѕ-С„РёРѕР»РµС‚РѕРІС‹Р№",
-			["Default"] = "РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ",
-			["Delay Tag"] = "РњРµС‚РєР° Р·Р°РґРµСЂР¶РєРё",
-			["Delay after round start (sec)"] = "Р—Р°РґРµСЂР¶РєР° РїРѕСЃР»Рµ СЃС‚Р°СЂС‚Р° (СЃРµРє)",
-			["Delete"] = "РЈРґР°Р»РёС‚СЊ",
-			["Demon"] = "Р”РµРјРѕРЅ",
-			["Density"] = "РџР»РѕС‚РЅРѕСЃС‚СЊ",
-			["Depth Blur"] = "Р Р°Р·РјС‹С‚РёРµ РїРѕ РіР»СѓР±РёРЅРµ",
-			["Depth Of Field"] = "Р“Р»СѓР±РёРЅР° СЂРµР·РєРѕСЃС‚Рё",
-			["Depth of field"] = "Р“Р»СѓР±РёРЅР° СЂРµР·РєРѕСЃС‚Рё",
-			["Description"] = "РћРїРёСЃР°РЅРёРµ",
-			["Description: up to 240 characters and 4 lines"] = "РћРїРёСЃР°РЅРёРµ: РґРѕ 240 СЃРёРјРІРѕР»РѕРІ Рё 4 СЃС‚СЂРѕРє",
-			["Desert Brightness"] = "РџСѓСЃС‚С‹РЅСЏ: СЏСЂРєРѕСЃС‚СЊ",
-			["Desert Dust"] = "РџСѓСЃС‚С‹РЅСЏ: РїС‹Р»СЊ",
-			["Desert Haze"] = "РџСѓСЃС‚С‹РЅСЏ: РїР»РѕС‚РЅРѕСЃС‚СЊ РґС‹РјРєРё",
-			["Desert Hour"] = "РџСѓСЃС‚С‹РЅСЏ: РІСЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Desert Sun"] = "РџСѓСЃС‚С‹РЅСЏ: СЃРѕР»РЅС†Рµ",
-			["Desert Time"] = "РџСѓСЃС‚С‹РЅСЏ: РІСЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Desert"] = "РџСѓСЃС‚С‹РЅСЏ",
-			["Desync"] = "Р”РµСЃРёРЅРє",
+			["Bhop Power"] = "Сила бхопа",
+			["Bhop Sound"] = "Звук бхопа",
+			["Bhop"] = "Бхоп",
+			["Bhop: OFF"] = "Бхоп: ВЫКЛ",
+			["Bind"] = "Бинд",
+			["Black"] = "Чёрный",
+			["Blood Moon"] = "Кровавая луна",
+			["Blood Red"] = "Кровавый",
+			["Bloom"] = "Свечение",
+			["Blue"] = "Синий",
+			["Blur Strength"] = "Сила размытия",
+			["Blur background"] = "Размытие фона",
+			["Blur behind menu"] = "Размытие за меню",
+			["Blur strength"] = "Сила размытия",
+			["Blur"] = "Размытие",
+			["Blurs the game behind the menu"] = "Размывает игру за меню",
+			["Bomb Jump"] = "Бомба-прыжок",
+			["Boombox"] = "Бумбокс",
+			["Bottom"] = "Снизу",
+			["Bounce"] = "Прыжки",
+			["Box Brightness"] = "Яркость бокса",
+			["Box Color"] = "Цвет бокса",
+			["Box ESP"] = "Метки: рамка",
+			["Box Own Color"] = "Свой цвет бокса",
+			["Box Saturation"] = "Насыщенность бокса",
+			["Box"] = "Кейс",
+			["Boxes"] = "Кейсы",
+			["Break Dance"] = "Брейк",
+			["Brightness"] = "Яркость",
+			["Browse and share configs"] = "Конфиги от игроков",
+			["Bubbles"] = "Пузыри",
+			["Bullet Tracers"] = "Трейсеры пуль",
+			["Bundles"] = "Бандлы",
+			["Buttons Style"] = "Стиль кнопок",
+			["Bye"] = "Пока",
+			["Camera Flick"] = "Флик камерой",
+			["Cancel"] = "Отмена",
+			["Candies"] = "Конфеты",
+			["Card style"] = "Стиль карточек",
+			["Cards"] = "Карты",
+			["Catalog error (rate limit?). Try again."] = "Ошибка каталога (лимит запросов?). Попробуй ещё раз.",
+			["Center"] = "По центру",
+			["Chams (through walls)"] = "Чамсы (сквозь стены)",
+			["Chams B"] = "Чамсы B",
+			["Chams Brightness"] = "Яркость чамсов",
+			["Chams Color"] = "Цвет чамсов",
+			["Chams G"] = "Чамсы G",
+			["Chams R"] = "Чамсы R",
+			["Chams"] = "Чамсы",
+			["Chat"] = "Чат",
+			["Check Link"] = "Проверить ссылку",
+			["Check failed (network)."] = "Проверка не прошла (сеть).",
+			["Checking the file..."] = "Проверяю файл...",
+			["Checking the link..."] = "Проверяю ссылку...",
+			["Checking..."] = "Проверяю...",
+			["Chipmunk"] = "Бурундук",
+			["Cinematic Film"] = "Кинофильм",
+			["Cinematic"] = "Кино",
+			["Classic"] = "Классика",
+			["Clear All"] = "Очистить всё",
+			["Clear combo"] = "Очистить комбо",
+			["Clear history"] = "Очистить историю",
+			["Clear"] = "Очистить",
+			["Click Fling"] = "Клик-флинг",
+			["Click Hump"] = "Клик-хамп",
+			["Click again to confirm"] = "Нажми ещё раз для подтверждения",
+			["Climb"] = "Лазание",
+			["Clipboard unavailable"] = "Буфер обмена недоступен",
+			["Close"] = "Закрыть",
+			["Clothes"] = "Одежда",
+			["Cloud cover"] = "Покрытие облаков",
+			["Cloud density"] = "Плотность облаков",
+			["Clouds"] = "Облака",
+			["Coin leaked, strict mode on"] = "Монета засчиталась, включена жёсткая защита",
+			["Coin"] = "Монеты",
+			["Coins / day"] = "Монет / день",
+			["Coins"] = "Монеты",
+			["Collapse sidebar"] = "Свернуть панель",
+			["Collect hold time (sec)"] = "Время удержания сбора (сек)",
+			["Color Target"] = "Цель окраски",
+			["Color grading"] = "Цветокоррекция",
+			["Color"] = "Цвет",
+			["Colorpicker"] = "Колорпикер",
+			["Combat"] = "Бой",
+			["Community"] = "Сообщество",
+			["Compact sidebar"] = "Узкая панель",
+			["Competitive"] = "Соревновательный",
+			["Concert"] = "Концерт",
+			["Config Hub"] = "Хаб конфигов",
+			["Config applied"] = "Конфиг применён",
+			["Config created"] = "Конфиг создан",
+			["Config deleted"] = "Конфиг удалён",
+			["Config imported"] = "Конфиг импортирован",
+			["Config is gone"] = "Конфиг удалён",
+			["Config is too big"] = "Конфиг слишком большой",
+			["Config key"] = "Ключ конфига",
+			["Config not found"] = "Конфиг не найден",
+			["Config saved"] = "Конфиг сохранён",
+			["Config"] = "Конфиг",
+			["Configs"] = "Конфиги",
+			["Connecting"] = "Подключение",
+			["Contrast"] = "Контраст",
+			["Copied ID "] = "ID скопирован ",
+			["Copied!"] = "Скопировано!",
+			["Copy Discord Link"] = "Скопировать ссылку Discord",
+			["Copy HWID"] = "Скопировать HWID",
+			["Copy Job ID"] = "Копировать Job ID",
+			["Copy key"] = "Скопировать ключ",
+			["Corner radius"] = "Скругление углов",
+			["Corners"] = "Углы",
+			["Could not load the track"] = "Не удалось загрузить трек",
+			["Could not resolve that track (private, geo-blocked or removed?)."] = "Трек не открылся (приватный, заблокирован по региону или удалён?).",
+			["Could not verify account, try later"] = "Не удалось проверить аккаунт, попробуй позже",
+			["Couldn't join this server"] = "Не удалось зайти на сервер",
+			["Couldn't load the image"] = "Не удалось загрузить фото",
+			["Create Config"] = "Создать конфиг",
+			["Create a config in Settings first"] = "Сначала создай конфиг в Настройках",
+			["Create a config or import one by key below."] = "Создай конфиг или импортируй по ключу ниже.",
+			["Create config"] = "Создать конфиг",
+			["Crosshair"] = "Прицел",
+			["Cubes"] = "Кубы",
+			["Cursor Brightness"] = "Яркость курсора",
+			["Cursor Color"] = "Цвет курсора",
+			["Cursor"] = "Курсор",
+			["Custom Color"] = "Свой цвет",
+			["Custom Cursor"] = "Кастом курсор",
+			["Custom Skies"] = "Кастом небо",
+			["Custom Sounds"] = "Кастом звуки",
+			["Custom accent"] = "Свой акцент",
+			["Custom"] = "Свой",
+			["Cyan"] = "Голубой",
+			["Cyanic"] = "Циан",
+			["Cyberpunk"] = "Киберпанк",
+			["Daily limit reached"] = "Лимит треков на сегодня",
+			["Dark Fog"] = "Тёмный туман",
+			["Dark"] = "Тьма",
+			["Darken"] = "Затемнение",
+			["Dashed"] = "Пунктир",
+			["Day"] = "День",
+			["Dead"] = "Мёртв",
+			["Deep Ocean"] = "Глубокий океан",
+			["Deep Sea"] = "Глубина",
+			["Deep Violet"] = "Тёмно-фиолетовый",
+			["Default"] = "По умолчанию",
+			["Delay Tag"] = "Метка задержки",
+			["Delay after round start (sec)"] = "Задержка после старта (сек)",
+			["Delete"] = "Удалить",
+			["Demon"] = "Демон",
+			["Density"] = "Плотность",
+			["Depth Blur"] = "Размытие по глубине",
+			["Depth Of Field"] = "Глубина резкости",
+			["Depth of field"] = "Глубина резкости",
+			["Description"] = "Описание",
+			["Description: up to 240 characters and 4 lines"] = "Описание: до 240 символов и 4 строк",
+			["Desert Brightness"] = "Пустыня: яркость",
+			["Desert Dust"] = "Пустыня: пыль",
+			["Desert Haze"] = "Пустыня: плотность дымки",
+			["Desert Hour"] = "Пустыня: время суток",
+			["Desert Sun"] = "Пустыня: солнце",
+			["Desert Time"] = "Пустыня: время суток",
+			["Desert"] = "Пустыня",
+			["Desync"] = "Десинк",
 			["Diamond"] = "Diamond",
-			["Diffuse light"] = "Р Р°СЃСЃРµСЏРЅРЅС‹Р№ СЃРІРµС‚",
-			["Direction"] = "РќР°РїСЂР°РІР»РµРЅРёРµ",
-			["Disable Background Images"] = "РЈР±СЂР°С‚СЊ С„РѕРЅРѕРІС‹Рµ РєР°СЂС‚РёРЅРєРё",
-			["Distortion"] = "РџРµСЂРµРіСЂСѓР·",
-			["Dock all"] = "Р’РµСЂРЅСѓС‚СЊ РІСЃРµ",
-			["Done! If Discord didn't open, the link is already in your clipboard. See you there."] = "Р“РѕС‚РѕРІРѕ! Р•СЃР»Рё Discord РЅРµ РѕС‚РєСЂС‹Р»СЃСЏ, СЃСЃС‹Р»РєР° СѓР¶Рµ РІ Р±СѓС„РµСЂРµ РѕР±РјРµРЅР°. РЈРІРёРґРёРјСЃСЏ С‚Р°Рј.",
-			["Dot"] = "РўРѕС‡РєР°",
-			["Download it first"] = "РЎРЅР°С‡Р°Р»Р° СЃРєР°С‡Р°Р№ РєРѕРЅС„РёРі",
-			["Download to rate"] = "РЎРєР°С‡Р°Р№, С‡С‚РѕР±С‹ РѕС†РµРЅРёС‚СЊ",
-			["Download"] = "РЎРєР°С‡Р°С‚СЊ",
-			["Downloaded"] = "РЎРєР°С‡Р°РЅ",
-			["Downloading for everyone..."] = "РЎРєР°С‡РёРІР°РµС‚СЃСЏ Сѓ РІСЃРµС…...",
-			["Downloading in the background. Nothing is shown to them."] = "РљР°С‡Р°РµС‚СЃСЏ РІ С„РѕРЅРµ. РРіСЂРѕРєР°Рј РЅРёС‡РµРіРѕ РЅРµ РїРѕРєР°Р·С‹РІР°РµС‚СЃСЏ.",
-			["Dracula Wings Aura"] = "РљСЂС‹Р»СЊСЏ Р”СЂР°РєСѓР»С‹ (Р°СѓСЂР°)",
-			["Drag out to float В· click to fold"] = "Р’С‹С‚Р°С‰Рё, С‡С‚РѕР±С‹ РѕС‚РєСЂРµРїРёС‚СЊ В· РєР»РёРє вЂ” СЃРІРµСЂРЅСѓС‚СЊ",
-			["Drag to resize"] = "РџРѕС‚СЏРЅРё, С‡С‚РѕР±С‹ РёР·РјРµРЅРёС‚СЊ СЂР°Р·РјРµСЂ",
-			["Dreamscape"] = "РњРµС‡С‚Р°",
-			["Dropping for you only, in "] = "РџР°РґР°РµС‚ С‚РѕР»СЊРєРѕ Сѓ С‚РµР±СЏ, С‡РµСЂРµР· ",
-			["Dupe script is in our Discord"] = "Р”СЋРї СЃРєСЂРёРїС‚ РІ РЅР°С€РµРј Discord",
-			["Dupe"] = "Р”СЋРї",
-			["Duration"] = "Р”Р»РёС‚РµР»СЊРЅРѕСЃС‚СЊ",
-			["Dusk"] = "РЎСѓРјРµСЂРєРё",
-			["ESP & visuals"] = "ESP Рё РІРёР·СѓР°Р»С‹",
-			["ESP rebuilt from zero: boxes, skeleton, chams, names, fonts and presets with previews, plus ghosts of desync cheaters. Shader packs with HD materials, Texture Pack, custom skies and sky effects, weather, bullet and knife tracers, custom cursors and kill effects with sounds. Screen stretch now keeps every label in place."] = "ESP СЃ РЅСѓР»СЏ: СЂР°РјРєРё, СЃРєРµР»РµС‚, С‡Р°РјСЃС‹, РЅРёРєРё, С€СЂРёС„С‚С‹ Рё РїСЂРµСЃРµС‚С‹ СЃ РїСЂРµРІСЊСЋ, РїР»СЋСЃ РїСЂРёР·СЂР°РєРё РґРµСЃРёРЅРє-С‡РёС‚РµСЂРѕРІ. РЁРµР№РґРµСЂ-РїР°РєРё СЃ HD-РјР°С‚РµСЂРёР°Р»Р°РјРё, Texture Pack, СЃРІРѕРё РЅРµР±РµСЃР° Рё СЌС„С„РµРєС‚С‹ РЅРµР±Р°, РїРѕРіРѕРґР°, С‚СЂРµР№СЃРµСЂС‹ РїСѓР»СЊ Рё РЅРѕР¶РµР№, СЃРІРѕРё РєСѓСЂСЃРѕСЂС‹ Рё kill-СЌС„С„РµРєС‚С‹ СЃРѕ Р·РІСѓРєР°РјРё. Р Р°СЃС‚СЏР¶РєР° СЌРєСЂР°РЅР° Р±РѕР»СЊС€Рµ РЅРµ СЃР±РёРІР°РµС‚ РјРµС‚РєРё.",
-			["ESP"] = "РњРµС‚РєРё",
-			["ESP, world lighting and effects"] = "ESP, РѕСЃРІРµС‰РµРЅРёРµ Рё СЌС„С„РµРєС‚С‹",
-			["EXP Farm"] = "Р¤Р°СЂРј РѕРїС‹С‚Р°",
-			["Echo"] = "Р­С…Рѕ",
-			["Economy"] = "Р­РєРѕРЅРѕРјРёРєР°",
-			["Edge shade"] = "Р—Р°С‚РµРјРЅРµРЅРёРµ РєСЂР°С‘РІ",
-			["Edit Stop #"] = "РР·РјРµРЅРёС‚СЊ С‚РѕС‡РєСѓ #",
-			["Effect"] = "Р­С„С„РµРєС‚",
-			["Effects"] = "Р­С„С„РµРєС‚С‹",
-			["Electronic"] = "Р­Р»РµРєС‚СЂРѕРЅРёРєР°",
-			["Emote Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ СЌРјРѕС†РёРё",
-			["Emote catalog"] = "РљР°С‚Р°Р»РѕРі СЌРјРѕС†РёР№",
-			["Emote options"] = "РќР°СЃС‚СЂРѕР№РєРё СЌРјРѕС†РёРё",
-			["Emote"] = "Р­РјРѕС†РёСЏ",
-			["Emotes"] = "Р­РјРѕС†РёРё",
-			["Empty response."] = "РџСѓСЃС‚РѕР№ РѕС‚РІРµС‚.",
-			["Enable Auto Buy Gears"] = "РђРІС‚РѕРїРѕРєСѓРїРєР° СЃРЅР°СЂСЏР¶РµРЅРёСЏ",
-			["Enable Auto Buy Pets"] = "РђРІС‚РѕРїРѕРєСѓРїРєР° РїРёС‚РѕРјС†РµРІ",
-			["Enable Auto Buy Props"] = "РђРІС‚РѕРїРѕРєСѓРїРєР° РїСЂРµРґРјРµС‚РѕРІ",
-			["Enable Auto Buy Seeds"] = "РђРІС‚РѕРїРѕРєСѓРїРєР° СЃРµРјСЏРЅ",
-			["Enable Auto Harvest"] = "РђРІС‚РѕСЃР±РѕСЂ",
-			["Enable Auto Plant"] = "РђРІС‚РѕРїРѕСЃР°РґРєР°",
-			["Enable Auto Sell"] = "РђРІС‚РѕРїСЂРѕРґР°Р¶Р°",
-			["Enable Fruit ESP"] = "РњРµС‚РєРё С„СЂСѓРєС‚РѕРІ",
-			["Enable Pet ESP"] = "РњРµС‚РєРё РїРёС‚РѕРјС†РµРІ",
-			["Enable Players ESP"] = "РњРµС‚РєРё РёРіСЂРѕРєРѕРІ",
-			["Enable Role ESP"] = "ESP СЂРѕР»РµР№",
-			["Enable"] = "Р’РєР»СЋС‡РёС‚СЊ",
-			["Enabled"] = "Р’РєР»СЋС‡РµРЅРѕ",
-			["Energy"] = "Р­РЅРµСЂРіРёСЏ",
-			["Engine"] = "Р”РІРёР¶РѕРє",
-			["Enter a config key"] = "Р’РІРµРґРё РєР»СЋС‡ РєРѕРЅС„РёРіР°",
-			["Enter a config name first"] = "РЎРЅР°С‡Р°Р»Р° РІРІРµРґРё РЅР°Р·РІР°РЅРёРµ",
-			["Enter a username"] = "Р’РІРµРґРё РЅРёРє РёР»Рё ID",
-			["Environment"] = "РћРєСЂСѓР¶РµРЅРёРµ",
-			["Equip Selected"] = "РќР°РґРµС‚СЊ РІС‹Р±СЂР°РЅРЅСѓСЋ",
-			["Equip Toy"] = "РќР°РґРµС‚СЊ РёРіСЂСѓС€РєСѓ",
-			["Error: %s"] = "РћС€РёР±РєР°: %s",
-			["Evening"] = "Р’РµС‡РµСЂ",
-			["Events"] = "РЎРѕР±С‹С‚РёСЏ",
-			["Everything important lives in our Discord: updates, keys and support. Jump in: discord.gg/pulsezone"] = "Р’СЃС‘ СЃР°РјРѕРµ РІР°Р¶РЅРѕРµ РІ РЅР°С€РµРј Discord: РѕР±РЅРѕРІР»РµРЅРёСЏ, РєР»СЋС‡Рё Рё РїРѕРґРґРµСЂР¶РєР°. Р—Р°Р»РµС‚Р°Р№: discord.gg/pulsezone",
-			["Exclude (do not harvest)"] = "РСЃРєР»СЋС‡РёС‚СЊ (РЅРµ СЃРѕР±РёСЂР°С‚СЊ)",
-			["Executor has no HTTP function."] = "РЈ СЌРєР·РµРєСѓС‚РѕСЂР° РЅРµС‚ HTTP-С„СѓРЅРєС†РёРё.",
-			["Expand sidebar"] = "Р Р°Р·РІРµСЂРЅСѓС‚СЊ РїР°РЅРµР»СЊ",
-			["Exposure level"] = "РЈСЂРѕРІРµРЅСЊ СЌРєСЃРїРѕР·РёС†РёРё",
-			["Exposure"] = "Р­РєСЃРїРѕР·РёС†РёСЏ",
-			["Extras"] = "Р”РѕРїРѕР»РЅРёС‚РµР»СЊРЅРѕ",
-			["FAQ"] = "РРЅС„Рѕ",
-			["FOV Color"] = "Р¦РІРµС‚ FOV",
-			["FOV Size"] = "Р Р°Р·РјРµСЂ FOV",
-			["FOV Transparency"] = "РџСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ FOV",
-			["FPS Unlocker (9999)"] = "РЎРЅСЏС‚СЊ Р»РёРјРёС‚ FPS (9999)",
-			["Fade When Synced"] = "Р“Р°СЃРёС‚СЊ РїСЂРё СЃРѕРІРїР°РґРµРЅРёРё",
-			["Fake Headless"] = "Р¤РµР№Рє Headless",
-			["Fake Items"] = "Р¤РµР№Рє РїСЂРµРґРјРµС‚С‹",
-			["Fake Korblox"] = "Р¤РµР№Рє Korblox",
-			["Fall"] = "РџР°РґРµРЅРёРµ",
-			["Farm Method"] = "РњРµС‚РѕРґ С„Р°СЂРјР°",
-			["Farm Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ С„Р°СЂРјР°",
-			["Farm"] = "Р¤Р°СЂРј",
-			["Farm, mobile & more"] = "Р¤Р°СЂРј, РјРѕР±РёР»РєР° Рё РґСЂ.",
-			["Farming"] = "Р¤Р°СЂРјР»СЋ",
-			["Fast Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ Р±С‹СЃС‚СЂРѕРіРѕ",
-			["Fast"] = "Р‘С‹СЃС‚СЂС‹Р№",
-			["Favorite"] = "Р’ РёР·Р±СЂР°РЅРЅРѕРµ",
-			["Favorites"] = "РР·Р±СЂР°РЅРЅРѕРµ",
-			["Favs"] = "РР·Р±СЂ.",
-			["Fetching config..."] = "РџРѕР»СѓС‡Р°СЋ РєРѕРЅС„РёРі...",
-			["Fill Strength"] = "РЎРёР»Р° Р·Р°Р»РёРІРєРё",
-			["Filled"] = "Р—Р°Р»РёРІРєР°",
-			["Fire"] = "РћРіРѕРЅСЊ",
-			["Fit to screen"] = "РџРѕРґРіРѕРЅРєР° РїРѕРґ СЌРєСЂР°РЅ",
-			["Flames"] = "РџР»Р°РјСЏ",
-			["Flick Angle"] = "РЈРіРѕР» С„Р»РёРєР°",
-			["Flick Return %"] = "Р’РѕР·РІСЂР°С‚ С„Р»РёРєР° %",
-			["Flick Shot"] = "Р¤Р»РёРє-С€РѕС‚",
-			["Flick Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ С„Р»РёРєР°",
-			["Flick With Mouse"] = "Р¤Р»РёРє СЂРµР°Р»СЊРЅРѕР№ РјС‹С€СЊСЋ",
-			["Fling Murder"] = "Р¤Р»РёРЅРі РјР°СЂРґРµСЂР°",
-			["Fling Murderer Button"] = "РљРЅРѕРїРєР° С„Р»РёРЅРіР° РјР°СЂРґРµСЂР°",
-			["Fling Panel"] = "РџР°РЅРµР»СЊ С„Р»РёРЅРіР°",
-			["Fling Players"] = "Р¤Р»РёРЅРі РёРіСЂРѕРєРѕРІ",
-			["Fling Sheriff Button"] = "РљРЅРѕРїРєР° С„Р»РёРЅРіР° С€РµСЂРёС„Р°",
-			["Fling Sheriff"] = "Р¤Р»РёРЅРі С€РµСЂРёС„Р°",
-			["Fling"] = "Р¤Р»РёРЅРі",
-			["Flinging"] = "Р¤Р»РёРЅРі",
-			["Float"] = "РџР°СЂРµРЅРёРµ",
-			["Floating В· drag back to dock"] = "РћС‚РєСЂРµРїР»РµРЅРѕ В· РІРµСЂРЅРё РїРµСЂРµС‚Р°СЃРєРёРІР°РЅРёРµРј",
-			["Floss"] = "Р¤Р»РѕСЃСЃ",
-			["Flow Aura"] = "РђСѓСЂР°: РџРѕС‚РѕРє",
-			["Fly Button"] = "РљРЅРѕРїРєР° РїРѕР»С‘С‚Р°",
-			["Fly Method"] = "РњРµС‚РѕРґ РїРѕР»С‘С‚Р°",
-			["Fly Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ РїРѕР»С‘С‚Р°",
-			["Fly"] = "РџРѕР»С‘С‚",
-			["Fly: OFF"] = "РџРѕР»С‘С‚: Р’Р«РљР›",
-			["Focus Distance"] = "Р”РёСЃС‚Р°РЅС†РёСЏ С„РѕРєСѓСЃР°",
-			["Focus distance"] = "Р”РёСЃС‚Р°РЅС†РёСЏ С„РѕРєСѓСЃР°",
-			["Fog control"] = "РўСѓРјР°РЅ",
-			["Fog end"] = "РљРѕРЅРµС† С‚СѓРјР°РЅР°",
-			["Fog start"] = "РќР°С‡Р°Р»Рѕ С‚СѓРјР°РЅР°",
-			["Font"] = "РЁСЂРёС„С‚",
-			["Fonts marked (A-Z) have no Cyrillic glyphs: Russian text stays in the default font."] = "РЈ С€СЂРёС„С‚РѕРІ СЃ РїРѕРјРµС‚РєРѕР№ (A-Z) РЅРµС‚ РєРёСЂРёР»Р»РёС†С‹: СЂСѓСЃСЃРєРёР№ С‚РµРєСЃС‚ РѕСЃС‚Р°РЅРµС‚СЃСЏ С€СЂРёС„С‚РѕРј РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ.",
-			["Forget Secret"] = "Р—Р°Р±С‹С‚СЊ СЃРµРєСЂРµС‚",
-			["Frames (surfaces)"] = "Р¤СЂРµР№РјС‹ (РїРѕРІРµСЂС…РЅРѕСЃС‚Рё)",
-			["Free anims"] = "РђРЅРёРјР°С†РёРё",
-			["Free bundles, emotes and skins"] = "Р‘РµСЃРїР»Р°С‚РЅС‹Рµ Р±Р°РЅРґР»С‹, СЌРјРѕС†РёРё Рё СЃРєРёРЅС‹",
-			["Frostbite"] = "РњРѕСЂРѕР·",
-			["Frozen Bloom Aura"] = "Р›РµРґСЏРЅРѕРµ С†РІРµС‚РµРЅРёРµ (Р°СѓСЂР°)",
-			["Fruit ESP"] = "РњРµС‚РєРё С„СЂСѓРєС‚РѕРІ",
-			["Fruit"] = "Р¤СЂСѓРєС‚С‹",
-			["Full bag"] = "РњРµС€РѕРє РїРѕР»РѕРЅ",
-			["Full"] = "РџРѕР»РЅС‹Р№",
-			["Fun"] = "Р¤Р°РЅ",
-			["Fun/Troll"] = "Р¤Р°РЅ/РўСЂРѕР»Р»",
-			["Future Lighting"] = "РћСЃРІРµС‰РµРЅРёРµ Future",
-			["GUIDE"] = "Р“РР”",
-			["Galaxy Purple"] = "Р“Р°Р»Р°РєС‚РёРєР°",
-			["Game Sounds Volume"] = "Р“СЂРѕРјРєРѕСЃС‚СЊ Р·РІСѓРєРѕРІ РёРіСЂС‹",
-			["Game Sounds"] = "Р—РІСѓРєРё РёРіСЂС‹",
-			["Game"] = "РљР°Рє РІ РёРіСЂРµ",
-			["Gears"] = "РЎРЅР°СЂСЏР¶РµРЅРёРµ",
-			["Gems"] = "Р“РµРјС‹",
-			["General"] = "РћР±С‰РµРµ",
-			["Get"] = "РЎРєР°С‡Р°С‚СЊ",
-			["Ghost (animated)"] = "РџСЂРёР·СЂР°Рє (Р°РЅРёРјР°С†РёСЏ)",
-			["Ghost"] = "РџСЂРёР·СЂР°Рє",
-			["Glitch Acceleration"] = "Р Р°Р·РіРѕРЅ РІ РІРѕР·РґСѓС…Рµ",
-			["Glitch Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ РіР»РёС‚С‡Р°",
-			["Glow (animated)"] = "РЎРІРµС‡РµРЅРёРµ (Р°РЅРёРјР°С†РёСЏ)",
-			["Glow intensity"] = "РЎРёР»Р° СЃРІРµС‡РµРЅРёСЏ",
-			["Glow radius"] = "Р Р°РґРёСѓСЃ СЃРІРµС‡РµРЅРёСЏ",
-			["Glow threshold"] = "РџРѕСЂРѕРі СЃРІРµС‡РµРЅРёСЏ",
-			["Glow"] = "РЎРІРµС‡РµРЅРёРµ",
-			["Go"] = "РќР°Р№С‚Рё",
-			["Golden Hour"] = "Р—РѕР»РѕС‚РѕР№ С‡Р°СЃ",
-			["Golden Valley"] = "Р—РѕР»РѕС‚Р°СЏ РґРѕР»РёРЅР°",
-			["Got"] = "РЎРєР°С‡Р°РЅ",
-			["Gradient Angle"] = "РЈРіРѕР» РіСЂР°РґРёРµРЅС‚Р°",
-			["Gradient Stops"] = "РўРѕС‡РєРё РіСЂР°РґРёРµРЅС‚Р°",
-			["Gradient"] = "Р“СЂР°РґРёРµРЅС‚",
-			["Gravity Value"] = "РЎРёР»Р° РіСЂР°РІРёС‚Р°С†РёРё",
-			["Gravity"] = "Р“СЂР°РІРёС‚Р°С†РёСЏ",
-			["Green button label"] = "РќР°РґРїРёСЃСЊ РЅР° Р·РµР»С‘РЅРѕР№ РєРЅРѕРїРєРµ",
-			["Green"] = "Р—РµР»С‘РЅС‹Р№",
-			["Ground Fog"] = "РўСѓРјР°РЅ РѕС‚ Р·РµРјР»Рё",
-			["Group labels"] = "РќР°Р·РІР°РЅРёСЏ РіСЂСѓРїРї",
-			["Guide"] = "Р“РёРґ",
-			["Gun ESP"] = "ESP РїРёСЃС‚РѕР»РµС‚Р°",
-			["Gun"] = "РџРёСЃС‚РѕР»РµС‚",
-			["GunFired not found: retries and ping measurement are off, still searching"] = "GunFired РЅРµ РЅР°Р№РґРµРЅ: СЂРµС‚СЂР°Рё Рё Р·Р°РјРµСЂ РїРёРЅРіР° РІС‹РєР»СЋС‡РµРЅС‹, РёС‰Сѓ РґР°Р»СЊС€Рµ",
-			["HD Realistic"] = "HD СЂРµР°Р»РёР·Рј",
-			["HD Wet"] = "HD РјРѕРєСЂС‹Рµ",
-			["HD Worn"] = "HD РїРѕС‚С‘СЂС‚С‹Рµ",
-			["HWID copied"] = "HWID СЃРєРѕРїРёСЂРѕРІР°РЅ",
-			["Hair"] = "Р’РѕР»РѕСЃС‹",
-			["Halloween Key"] = "РҐСЌР»Р»РѕСѓРёРЅ-РєР»СЋС‡",
-			["Halloween theme"] = "РҐСЌР»Р»РѕСѓРёРЅ-С‚РµРјР°",
-			["Halo"] = "РќРёРјР±",
-			["Hats"] = "РЁР»СЏРїС‹",
-			["Haze"] = "Р”С‹РјРєР°",
-			["Head"] = "Р“РѕР»РѕРІР°",
-			["Heart"] = "РЎРµСЂРґС†Рµ",
-			["Hearts"] = "РЎРµСЂРґС†Р°",
-			["Heavenly Aura"] = "РђСѓСЂР°: РќРµР±РµСЃРЅР°СЏ",
-			["Heavy"] = "РўСЏР¶С‘Р»С‹Р№",
-			["Height"] = "Р’С‹СЃРѕС‚Р°",
-			["Helicopter"] = "Р’РµСЂС‚РѕР»С‘С‚",
-			["Hero Flip"] = "РЎР°Р»СЊС‚Рѕ",
-			["Hero"] = "Р“РµСЂРѕР№",
-			["Hidden from the list"] = "РЈР±СЂР°РЅ РёР· СЃРїРёСЃРєР°",
-			["Hidden"] = "РЎРєСЂС‹С‚",
-			["Hide Dead"] = "РЎРєСЂС‹РІР°С‚СЊ РјС‘СЂС‚РІС‹С…",
-			["Hide server"] = "РЎРєСЂС‹С‚СЊ СЃРµСЂРІРµСЂ",
-			["Hide"] = "РЎРєСЂС‹С‚СЊ",
-			["Highlight body"] = "РџРѕРґСЃРІРµС‚РєР° С‚РµР»Р°",
-			["Hip Height Value"] = "Р’С‹СЃРѕС‚Р°",
-			["Hip Height"] = "Р’С‹СЃРѕС‚Р° РЅР°Рґ Р·РµРјР»С‘Р№",
-			["Hip Hop"] = "РҐРёРї-С…РѕРї",
-			["Hold (don't stop when moving)"] = "РЈРґРµСЂР¶Р°РЅРёРµ (РЅРµ СЃС‚РѕРїРёС‚СЊ РїСЂРё РґРІРёР¶РµРЅРёРё)",
-			["Hold"] = "РЈРґРµСЂР¶Р°РЅРёРµ",
-			["Hop Mode"] = "Р РµР¶РёРј РѕС‚СЃРєРѕРєР°",
-			["Hopping: %d/%d players"] = "РџСЂС‹РіР°СЋ: %d/%d РёРіСЂРѕРєРѕРІ",
-			["Horizon offset"] = "РЎРґРІРёРі РіРѕСЂРёР·РѕРЅС‚Р°",
-			["Horizon"] = "Р“РѕСЂРёР·РѕРЅС‚",
-			["Horror"] = "РҐРѕСЂСЂРѕСЂ",
-			["Hour"] = "Р§Р°СЃ",
-			["House"] = "РҐР°СѓСЃ",
-			["Hover"] = "Р›РµРІРёС‚Р°С†РёСЏ",
-			["Hump Duration (0 = hold)"] = "Р”Р»РёС‚РµР»СЊРЅРѕСЃС‚СЊ (0 = РґРµСЂР¶Р°С‚СЊ)",
-			["I have a problem"] = "РЈ РјРµРЅСЏ РїСЂРѕР±Р»РµРјР°",
-			["Ice & Love"] = "Р›С‘Рґ Рё Р»СЋР±РѕРІСЊ",
-			["Idle"] = "РЎС‚РѕСЏ",
-			["Image Transparency"] = "РџСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ РєР°СЂС‚РёРЅРєРё",
-			["Image is too large"] = "Р¤РѕС‚Рѕ СЃР»РёС€РєРѕРј Р±РѕР»СЊС€РѕРµ",
-			["Impact Effect"] = "Р­С„С„РµРєС‚ РїРѕРїР°РґР°РЅРёСЏ",
-			["Import Config"] = "РРјРїРѕСЂС‚ РєРѕРЅС„РёРіР°",
-			["Import config"] = "РРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ",
-			["Import"] = "РРјРїРѕСЂС‚",
-			["In development"] = "Р’ СЂР°Р·СЂР°Р±РѕС‚РєРµ",
-			["In saved"] = "Р’ РёР·Р±СЂР°РЅРЅРѕРј",
-			["Indoor"] = "Р’РЅСѓС‚СЂРё",
-			["Infinite Jump"] = "Р‘РµСЃРєРѕРЅРµС‡РЅС‹Р№ РїСЂС‹Р¶РѕРє",
-			["Infinite Jumps"] = "Р‘РµСЃРєРѕРЅРµС‡РЅС‹Рµ РїСЂС‹Р¶РєРё",
-			["Innocent Win Farm"] = "Р¤Р°СЂРј РїРѕР±РµРґ Р·Р° РјРёСЂРЅРѕРіРѕ",
-			["Innocent"] = "РњРёСЂРЅС‹Р№",
-			["Instant"] = "РњРіРЅРѕРІРµРЅРЅРѕ",
-			["Intensity"] = "РРЅС‚РµРЅСЃРёРІРЅРѕСЃС‚СЊ",
-			["Interface sounds"] = "Р—РІСѓРєРё РёРЅС‚РµСЂС„РµР№СЃР°",
-			["Interface"] = "РРЅС‚РµСЂС„РµР№СЃ",
-			["Inventory Values"] = "Р¦РµРЅС‹ РІ РёРЅРІРµРЅС‚Р°СЂРµ",
-			["Invis"] = "РќРµРІРёРґРёРјРєР°",
-			["Invis: OFF"] = "РќРµРІРёРґРёРјРєР°: Р’Р«РљР›",
-			["Invisible Button"] = "РљРЅРѕРїРєР° РЅРµРІРёРґРёРјРєРё",
-			["Invisible"] = "РќРµРІРёРґРёРјРѕСЃС‚СЊ",
-			["Jacks"] = "РџСЂС‹Р¶РєРё Р·РІРµР·РґРѕР№",
-			["Jerk Off Tool (R15)"] = "Р”СЂРѕС‡РєР° Р 15",
-			["Jitter (anti-lead)"] = "Р”СЂРѕР¶Р°РЅРёРµ (РїСЂРѕС‚РёРІ СѓРїСЂРµР¶РґРµРЅРёСЏ)",
-			["Jitter"] = "Р”СЂРѕР¶СЊ",
-			["Join Discord"] = "Р—Р°Р№С‚Рё РІ Discord",
-			["Join Job ID"] = "Р—Р°Р№С‚Рё РїРѕ Job ID",
-			["Join Small Server"] = "РњР°Р»С‹Р№ СЃРµСЂРІРµСЂ",
-			["Join Smallest Server"] = "Р—Р°Р№С‚Рё РіРґРµ РјРµРЅСЊС€Рµ РёРіСЂРѕРєРѕРІ",
-			["Join link copied, open it in your browser"] = "РЎСЃС‹Р»РєР° РґР»СЏ РІС…РѕРґР° СЃРєРѕРїРёСЂРѕРІР°РЅР°, РѕС‚РєСЂРѕР№ РµС‘ РІ Р±СЂР°СѓР·РµСЂРµ",
-			["Join servers with other Pulse users"] = "Р—Р°С…РѕРґРё РЅР° СЃРµСЂРІРµСЂС‹ Рє РґСЂСѓРіРёРј Pulse СЋР·РµСЂР°Рј",
-			["Join"] = "Р—Р°Р№С‚Рё",
-			["Joining..."] = "Р—Р°С…РѕР¶Сѓ...",
-			["Joining: %d/%d players"] = "Р—Р°С…РѕР¶Сѓ: %d/%d РёРіСЂРѕРєРѕРІ",
-			["Jump Power Value"] = "РЎРёР»Р° РїСЂС‹Р¶РєР°",
-			["Jump Power"] = "РЎРёР»Р° РїСЂС‹Р¶РєР°",
-			["Jump to roles and players"] = "РўРµР»РµРїРѕСЂС‚ Рє СЂРѕР»СЏРј Рё РёРіСЂРѕРєР°Рј",
-			["Jump"] = "РџСЂС‹Р¶РѕРє",
-			["Just a troll who lives next to the radio. I watch sheriffs miss and murderers fail all day. Problem?"] = "РџСЂРѕСЃС‚Рѕ С‚СЂРѕР»Р»СЊ, РєРѕС‚РѕСЂС‹Р№ Р¶РёРІС‘С‚ Сѓ СЂР°РґРёРѕ. Р¦РµР»С‹Р№ РґРµРЅСЊ СЃРјРѕС‚СЂСЋ, РєР°Рє С€РµСЂРёС„С‹ РјР°Р¶СѓС‚, Р° РјР°СЂРґРµСЂС‹ С„РµР№Р»СЏС‚. РџСЂРѕР±Р»РµРјС‹?",
-			["Keep pitch"] = "РЎРѕС…СЂР°РЅСЏС‚СЊ С‚РѕРЅ",
-			["Kept for this session only - executor has no writefile."] = "РўРѕР»СЊРєРѕ РЅР° СЌС‚Сѓ СЃРµСЃСЃРёСЋ вЂ” Сѓ СЌРєР·РµРєСѓС‚РѕСЂР° РЅРµС‚ writefile.",
-			["Key copied"] = "РљР»СЋС‡ СЃРєРѕРїРёСЂРѕРІР°РЅ",
-			["Key"] = "РљР»СЋС‡",
-			["Keybinds"] = "РљРµР№Р±РёРЅРґС‹",
-			["Kill All Murder Button"] = "РљРЅРѕРїРєР° СѓР±РёС‚СЊ РІСЃРµС…",
-			["Kill All"] = "РЈР±РёС‚СЊ РІСЃРµС…",
-			["Kill Aura"] = "РљРёР»Р» Р°СѓСЂР°",
-			["Kill Distance"] = "Р”РёСЃС‚Р°РЅС†РёСЏ СѓР±РёР№СЃС‚РІР°",
-			["Kill Gun Players"] = "РЈР±РёС‚СЊ РІСЃРµС… СЃ РїРёСЃС‚РѕР»РµС‚РѕРј",
-			["Kill Player"] = "РЈР±РёС‚СЊ РёРіСЂРѕРєР°",
-			["Kill Selected"] = "РЈР±РёС‚СЊ РІС‹Р±СЂР°РЅРЅРѕРіРѕ",
-			["Kill Sound"] = "Р—РІСѓРє СѓР±РёР№СЃС‚РІР°",
-			["Kill all on full bag (murder role)"] = "РЈР±РёС‚СЊ РІСЃРµС… РїСЂРё РїРѕР»РЅРѕРј РјРµС€РєРµ (СЂРѕР»СЊ РјР°СЂРґРµСЂР°)",
-			["Kill aura, knife throws and targets"] = "РљРёР»Р» Р°СѓСЂР°, Р±СЂРѕСЃРєРё РЅРѕР¶Р° Рё С†РµР»Рё",
-			["KillAll: OFF"] = "РЈР±РёС‚СЊ РІСЃРµС…: Р’Р«РљР›",
-			["Killing"] = "РЈР±РёРІР°РµС‚",
-			["Kills"] = "РЈР±РёР№СЃС‚РІР°",
-			["Knife Effects"] = "Р­С„С„РµРєС‚С‹ РЅРѕР¶Р°",
-			["Knife On Belt"] = "РќРѕР¶ РЅР° РїРѕСЏСЃРµ",
-			["Knife Throw Aimbot"] = "РђРёРјР±РѕС‚ Р±СЂРѕСЃРєР° РЅРѕР¶Р°",
-			["Knife Throw Button"] = "РљРЅРѕРїРєР° Р±СЂРѕСЃРєР° РЅРѕР¶Р°",
-			["Knife Throw"] = "Р‘СЂРѕСЃРѕРє РЅРѕР¶Р°",
-			["Knife"] = "РќРѕР¶",
-			["Lamp brightness"] = "РЇСЂРєРѕСЃС‚СЊ Р»Р°РјРї",
-			["Lamp shadows"] = "РўРµРЅРё РѕС‚ Р»Р°РјРї",
-			["Language"] = "РЇР·С‹Рє",
-			["Laser"] = "Р›Р°Р·РµСЂ",
-			["Last Drop"] = "РџРѕСЃР»РµРґРЅРёР№ РґСЂРѕРї",
-			["Latitude"] = "РЁРёСЂРѕС‚Р°",
-			["Launcher button"] = "РљРЅРѕРїРєР° Р·Р°РїСѓСЃРєР°",
-			["Legs"] = "РќРѕРіРё",
-			["Less time = faster pickup"] = "РњРµРЅСЊС€Рµ СЃРµРєСѓРЅРґ вЂ” Р±С‹СЃС‚СЂРµРµ РїРѕРґР±РѕСЂ",
-			["Library"] = "Р‘РёР±Р»РёРѕС‚РµРєР°",
-			["Light colors"] = "Р¦РІРµС‚Р° СЃРІРµС‚Р°",
-			["Light level"] = "РЈСЂРѕРІРµРЅСЊ СЃРІРµС‚Р°",
-			["Light"] = "РЎРІРµС‚",
-			["Lighting"] = "РћСЃРІРµС‰РµРЅРёРµ",
-			["Lightning"] = "РњРѕР»РЅРёСЏ",
-			["Limit Distance"] = "РћРіСЂР°РЅРёС‡РёС‚СЊ РґРёСЃС‚Р°РЅС†РёСЋ",
-			["Link copied: discord.gg/pulsezone"] = "РЎСЃС‹Р»РєР° СЃРєРѕРїРёСЂРѕРІР°РЅР°: discord.gg/pulsezone",
-			["Links and ads are not allowed"] = "РЎСЃС‹Р»РєРё Рё СЂРµРєР»Р°РјР° Р·Р°РїСЂРµС‰РµРЅС‹",
-			["Links are not allowed"] = "РЎСЃС‹Р»РєРё Р·Р°РїСЂРµС‰РµРЅС‹",
-			["List is empty - paste a link and press Add."] = "РЎРїРёСЃРѕРє РїСѓСЃС‚ вЂ” РІСЃС‚Р°РІСЊ СЃСЃС‹Р»РєСѓ Рё РЅР°Р¶РјРё Р”РѕР±Р°РІРёС‚СЊ.",
-			["Lo-Fi"] = "Р›РѕСѓ-С„Р°Р№",
-			["Load more"] = "РџРѕРєР°Р·Р°С‚СЊ РµС‰С‘",
-			["Loading skins"] = "Р—Р°РіСЂСѓР·РєР° СЃРєРёРЅРѕРІ",
-			["Loading"] = "Р—Р°РіСЂСѓР·РєР°",
-			["Loading..."] = "Р—Р°РіСЂСѓР·РєР°...",
-			["Lobby"] = "Р›РѕР±Р±Рё",
-			["Lock Color"] = "Р¦РІРµС‚ Р·Р°С…РІР°С‚Р°",
-			["Look"] = "РћР±СЂР°Р·",
-			["Looks"] = "РћР±СЂР°Р·С‹",
-			["Low FPS / lag"] = "РќРёР·РєРёР№ FPS / Р»Р°РіРё",
-			["Low Graphics"] = "РќРёР·РєР°СЏ РіСЂР°С„РёРєР°",
-			["Low Quality"] = "РќРёР·РєРѕРµ РєР°С‡РµСЃС‚РІРѕ",
-			["Magic Circle Aura"] = "РњР°РіРёС‡РµСЃРєРёР№ РєСЂСѓРі (Р°СѓСЂР°)",
-			["Main"] = "Р“Р»Р°РІРЅР°СЏ",
-			["Manual Delay"] = "Р СѓС‡РЅР°СЏ Р·Р°РґРµСЂР¶РєР°",
-			["Materials"] = "РњР°С‚РµСЂРёР°Р»С‹",
-			["Matrix"] = "РњР°С‚СЂРёС†Р°",
-			["Max billboards"] = "РњР°РєСЃ. РјРµС‚РѕРє",
-			["Max distance (0 = all)"] = "РњР°РєСЃ. РґРёСЃС‚Р°РЅС†РёСЏ (0 = РІСЃРµ)",
-			["Mention"] = "РЈРїРѕРјРёРЅР°РЅРёРµ",
-			["Menu & community"] = "РњРµРЅСЋ Рё РєРѕРјСЊСЋРЅРёС‚Рё",
-			["Menu Font"] = "РЁСЂРёС„С‚ РјРµРЅСЋ",
-			["Menu key"] = "РљР»Р°РІРёС€Р° РјРµРЅСЋ",
-			["Menu"] = "РњРµРЅСЋ",
-			["Menu, configs and performance"] = "РњРµРЅСЋ, РєРѕРЅС„РёРіРё Рё РїСЂРѕРёР·РІРѕРґРёС‚РµР»СЊРЅРѕСЃС‚СЊ",
-			["Message is empty."] = "РЎРѕРѕР±С‰РµРЅРёРµ РїСѓСЃС‚РѕРµ.",
-			["Message is too long"] = "РЎР»РёС€РєРѕРј РґР»РёРЅРЅРѕРµ СЃРѕРѕР±С‰РµРЅРёРµ",
-			["Message is too old"] = "РЎРѕРѕР±С‰РµРЅРёРµ СЃР»РёС€РєРѕРј СЃС‚Р°СЂРѕРµ",
-			["Message not found"] = "РЎРѕРѕР±С‰РµРЅРёРµ РЅРµ РЅР°Р№РґРµРЅРѕ",
-			["Message text"] = "РўРµРєСЃС‚ СЃРѕРѕР±С‰РµРЅРёСЏ",
-			["Message"] = "РЎРѕРѕР±С‰РµРЅРёРµ",
-			["Midday"] = "РџРѕР»РґРµРЅСЊ",
-			["Midnight Blue"] = "РџРѕР»СѓРЅРѕС‡РЅС‹Р№ СЃРёРЅРёР№",
-			["Midnight"] = "РџРѕР»РЅРѕС‡СЊ",
-			["Mine"] = "РњРѕРё",
-			["Minimal"] = "РњРёРЅРёРјР°Р»",
-			["Mobile"] = "РўРµР»РµС„РѕРЅ",
-			["Mode"] = "Р РµР¶РёРј",
-			["Moon size"] = "Р Р°Р·РјРµСЂ Р»СѓРЅС‹",
-			["Moonlight"] = "Р›СѓРЅРЅС‹Р№ СЃРІРµС‚",
-			["Morning"] = "РЈС‚СЂРѕ",
-			["Movement key"] = "РљР»Р°РІРёС€Р° РґРІРёР¶РµРЅРёСЏ",
-			["Movement"] = "РџРµСЂРµРґРІРёР¶РµРЅРёРµ",
-			["Movement, speed and protection"] = "Р”РІРёР¶РµРЅРёРµ, СЃРєРѕСЂРѕСЃС‚СЊ Рё Р·Р°С‰РёС‚Р°",
-			["Muffled"] = "Р—Р° СЃС‚РµРЅРѕР№",
-			["Murder"] = "РЈР±РёР№С†Р°",
-			["Murderer Kill Farm"] = "Р¤Р°СЂРј СѓР±РёР№СЃС‚РІ Р·Р° РјР°СЂРґРµСЂР°",
-			["Murderer"] = "РЈР±РёР№С†Р°",
-			["Music Player"] = "РџР»РµРµСЂ",
-			["Music Volume"] = "Р“СЂРѕРјРєРѕСЃС‚СЊ РјСѓР·С‹РєРё",
-			["Music started, rain in "] = "РњСѓР·С‹РєР° РїРѕС€Р»Р°, РґРѕР¶РґСЊ С‡РµСЂРµР· ",
-			["Music"] = "РњСѓР·С‹РєР°",
-			["Mute game effects"] = "РЈР±СЂР°С‚СЊ СЌС„С„РµРєС‚С‹ РёРіСЂС‹",
-			["Mute"] = "Р‘РµР· Р·РІСѓРєР°",
-			["Muzzle Flash"] = "Р’СЃРїС‹С€РєР° РґСѓР»Р°",
-			["My Configs"] = "РњРѕРё РєРѕРЅС„РёРіРё",
-			["My Songs"] = "РњРѕРё С‚СЂРµРєРё",
-			["My Themes"] = "РњРѕРё С‚РµРјС‹",
-			["My configs"] = "РњРѕРё РєРѕРЅС„РёРіРё",
-			["Mystic"] = "РњРёСЃС‚РёРєР°",
-			["NO STOCK"] = "РќР•Рў Р’ РЎРўРћРљР•",
-			["Name (optional)"] = "РќР°Р·РІР°РЅРёРµ (РЅРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ)",
-			["Natural"] = "РќР°С‚СѓСЂР°Р»СЊРЅС‹Р№",
-			["Nebula"] = "РўСѓРјР°РЅРЅРѕСЃС‚СЊ",
-			["Need an http(s) link."] = "РќСѓР¶РЅР° СЃСЃС‹Р»РєР° http(s).",
-			["Neon Brightness"] = "РќРµРѕРЅ: СЏСЂРєРѕСЃС‚СЊ",
-			["Neon City"] = "РќРµРѕРЅРѕРІС‹Р№ РіРѕСЂРѕРґ",
-			["Neon Clock"] = "РќРµРѕРЅ: РІСЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Neon Cyber"] = "РќРµРѕРЅ РљРёР±РµСЂ",
-			["Neon Exposure"] = "РќРµРѕРЅ: СЌРєСЃРїРѕР·РёС†РёСЏ",
-			["Neon Haze"] = "РќРµРѕРЅ: РґС‹РјРєР°",
-			["Neon Night"] = "РќРµРѕРЅРѕРІР°СЏ РЅРѕС‡СЊ",
-			["Neon Purple"] = "РќРµРѕРЅ Р¤РёРѕР»РµС‚",
-			["Neon glow"] = "РЎРІРµС‡РµРЅРёРµ РЅРµРѕРЅР°",
-			["Neon"] = "РќРµРѕРЅ",
-			["New Pulse X aim: predicts movement, beats speed and desync cheaters and waits for a clean shot near walls. Shot Timing, Sticky Target, knife throw aim and Auto Throw. Backtrack shows where the server really sees players. Plus Anti Aim with desync modes, Anti Coin, a Fling panel and Pick Up Gun from any distance."] = "РќРѕРІС‹Р№ Р°РёРј Pulse X: РїСЂРµРґСѓРіР°РґС‹РІР°РµС‚ РґРІРёР¶РµРЅРёРµ, РїСЂРѕР±РёРІР°РµС‚ С‡РёС‚РµСЂРѕРІ СЃРѕ СЃРєРѕСЂРѕСЃС‚СЊСЋ Рё РґРµСЃРёРЅРєРѕРј Рё Р¶РґС‘С‚ С‡РёСЃС‚С‹Р№ РІС‹СЃС‚СЂРµР» Сѓ СЃС‚РµРЅ. Shot Timing, Sticky Target, Р°РёРј Р±СЂРѕСЃРєР° РЅРѕР¶Р° Рё Auto Throw. Backtrack РїРѕРєР°Р·С‹РІР°РµС‚, РіРґРµ РёРіСЂРѕРєР° СЂРµР°Р»СЊРЅРѕ РІРёРґРёС‚ СЃРµСЂРІРµСЂ. Рђ РµС‰С‘ Anti Aim СЃ СЂРµР¶РёРјР°РјРё РґРµСЃРёРЅРєР°, Anti Coin, РїР°РЅРµР»СЊ С„Р»РёРЅРіР° Рё РїРѕРґР±РѕСЂ РїРёСЃС‚РѕР»РµС‚Р° СЃ Р»СЋР±РѕР№ РґРёСЃС‚Р°РЅС†РёРё.",
-			["New config"] = "РќРѕРІС‹Р№ РєРѕРЅС„РёРі",
-			["New messages"] = "РќРѕРІС‹Рµ СЃРѕРѕР±С‰РµРЅРёСЏ",
-			["New"] = "РќРѕРІС‹Рµ",
-			["Next look"] = "РЎР»РµРґСѓСЋС‰РёР№ РѕР±СЂР°Р·",
-			["Next"] = "Р”Р°Р»СЊС€Рµ",
-			["Night Brightness"] = "РќРѕС‡СЊ: СЏСЂРєРѕСЃС‚СЊ",
-			["Night Clock"] = "РќРѕС‡СЊ: РІСЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Night Exposure"] = "РќРѕС‡СЊ: СЌРєСЃРїРѕР·РёС†РёСЏ",
-			["Night Haze"] = "РќРѕС‡СЊ: РїР»РѕС‚РЅРѕСЃС‚СЊ РґС‹РјРєРё",
-			["Night"] = "РќРѕС‡СЊ",
-			["No Clip (walk through walls)"] = "No Clip (СЃРєРІРѕР·СЊ СЃС‚РµРЅС‹)",
-			["No Clip Camera"] = "РљР°РјРµСЂР° СЃРєРІРѕР·СЊ СЃС‚РµРЅС‹",
+			["Diffuse light"] = "Рассеянный свет",
+			["Direction"] = "Направление",
+			["Disable Background Images"] = "Убрать фоновые картинки",
+			["Distortion"] = "Перегруз",
+			["Dock all"] = "Вернуть все",
+			["Done! If Discord didn't open, the link is already in your clipboard. See you there."] = "Готово! Если Discord не открылся, ссылка уже в буфере обмена. Увидимся там.",
+			["Dot"] = "Точка",
+			["Download it first"] = "Сначала скачай конфиг",
+			["Download to rate"] = "Скачай, чтобы оценить",
+			["Download"] = "Скачать",
+			["Downloaded"] = "Скачан",
+			["Downloading for everyone..."] = "Скачивается у всех...",
+			["Downloading in the background. Nothing is shown to them."] = "Качается в фоне. Игрокам ничего не показывается.",
+			["Dracula Wings Aura"] = "Крылья Дракулы (аура)",
+			["Drag out to float · click to fold"] = "Вытащи, чтобы открепить · клик — свернуть",
+			["Drag to resize"] = "Потяни, чтобы изменить размер",
+			["Dreamscape"] = "Мечта",
+			["Dropping for you only, in "] = "Падает только у тебя, через ",
+			["Dupe script is in our Discord"] = "Дюп скрипт в нашем Discord",
+			["Dupe"] = "Дюп",
+			["Duration"] = "Длительность",
+			["Dusk"] = "Сумерки",
+			["ESP & visuals"] = "ESP и визуалы",
+			["ESP rebuilt from zero: boxes, skeleton, chams, names, fonts and presets with previews, plus ghosts of desync cheaters. Shader packs with HD materials, Texture Pack, custom skies and sky effects, weather, bullet and knife tracers, custom cursors and kill effects with sounds. Screen stretch now keeps every label in place."] = "ESP с нуля: рамки, скелет, чамсы, ники, шрифты и пресеты с превью, плюс призраки десинк-читеров. Шейдер-паки с HD-материалами, Texture Pack, свои небеса и эффекты неба, погода, трейсеры пуль и ножей, свои курсоры и kill-эффекты со звуками. Растяжка экрана больше не сбивает метки.",
+			["ESP"] = "Метки",
+			["ESP, world lighting and effects"] = "ESP, освещение и эффекты",
+			["EXP Farm"] = "Фарм опыта",
+			["Echo"] = "Эхо",
+			["Economy"] = "Экономика",
+			["Edge shade"] = "Затемнение краёв",
+			["Edit Stop #"] = "Изменить точку #",
+			["Effect"] = "Эффект",
+			["Effects"] = "Эффекты",
+			["Electronic"] = "Электроника",
+			["Emote Speed"] = "Скорость эмоции",
+			["Emote catalog"] = "Каталог эмоций",
+			["Emote options"] = "Настройки эмоции",
+			["Emote"] = "Эмоция",
+			["Emotes"] = "Эмоции",
+			["Empty response."] = "Пустой ответ.",
+			["Enable Auto Buy Gears"] = "Автопокупка снаряжения",
+			["Enable Auto Buy Pets"] = "Автопокупка питомцев",
+			["Enable Auto Buy Props"] = "Автопокупка предметов",
+			["Enable Auto Buy Seeds"] = "Автопокупка семян",
+			["Enable Auto Harvest"] = "Автосбор",
+			["Enable Auto Plant"] = "Автопосадка",
+			["Enable Auto Sell"] = "Автопродажа",
+			["Enable Fruit ESP"] = "Метки фруктов",
+			["Enable Pet ESP"] = "Метки питомцев",
+			["Enable Players ESP"] = "Метки игроков",
+			["Enable Role ESP"] = "ESP ролей",
+			["Enable"] = "Включить",
+			["Enabled"] = "Включено",
+			["Energy"] = "Энергия",
+			["Engine"] = "Движок",
+			["Enter a config key"] = "Введи ключ конфига",
+			["Enter a config name first"] = "Сначала введи название",
+			["Enter a username"] = "Введи ник или ID",
+			["Environment"] = "Окружение",
+			["Equip Selected"] = "Надеть выбранную",
+			["Equip Toy"] = "Надеть игрушку",
+			["Error: %s"] = "Ошибка: %s",
+			["Evening"] = "Вечер",
+			["Events"] = "События",
+			["Everything important lives in our Discord: updates, keys and support. Jump in: discord.gg/pulsezone"] = "Всё самое важное в нашем Discord: обновления, ключи и поддержка. Залетай: discord.gg/pulsezone",
+			["Exclude (do not harvest)"] = "Исключить (не собирать)",
+			["Executor has no HTTP function."] = "У экзекутора нет HTTP-функции.",
+			["Expand sidebar"] = "Развернуть панель",
+			["Exposure level"] = "Уровень экспозиции",
+			["Exposure"] = "Экспозиция",
+			["Extras"] = "Дополнительно",
+			["FAQ"] = "Инфо",
+			["FOV Color"] = "Цвет FOV",
+			["FOV Size"] = "Размер FOV",
+			["FOV Transparency"] = "Прозрачность FOV",
+			["FPS Unlocker (9999)"] = "Снять лимит FPS (9999)",
+			["Fade When Synced"] = "Гасить при совпадении",
+			["Fake Headless"] = "Фейк Headless",
+			["Fake Items"] = "Фейк предметы",
+			["Fake Korblox"] = "Фейк Korblox",
+			["Fall"] = "Падение",
+			["Farm Method"] = "Метод фарма",
+			["Farm Speed"] = "Скорость фарма",
+			["Farm"] = "Фарм",
+			["Farm, mobile & more"] = "Фарм, мобилка и др.",
+			["Farming"] = "Фармлю",
+			["Fast Speed"] = "Скорость быстрого",
+			["Fast"] = "Быстрый",
+			["Favorite"] = "В избранное",
+			["Favorites"] = "Избранное",
+			["Favs"] = "Избр.",
+			["Fetching config..."] = "Получаю конфиг...",
+			["Fill Strength"] = "Сила заливки",
+			["Filled"] = "Заливка",
+			["Fire"] = "Огонь",
+			["Fit to screen"] = "Подгонка под экран",
+			["Flames"] = "Пламя",
+			["Flick Angle"] = "Угол флика",
+			["Flick Return %"] = "Возврат флика %",
+			["Flick Shot"] = "Флик-шот",
+			["Flick Speed"] = "Скорость флика",
+			["Flick With Mouse"] = "Флик реальной мышью",
+			["Fling Murder"] = "Флинг мардера",
+			["Fling Murderer Button"] = "Кнопка флинга мардера",
+			["Fling Panel"] = "Панель флинга",
+			["Fling Players"] = "Флинг игроков",
+			["Fling Sheriff Button"] = "Кнопка флинга шерифа",
+			["Fling Sheriff"] = "Флинг шерифа",
+			["Fling"] = "Флинг",
+			["Flinging"] = "Флинг",
+			["Float"] = "Парение",
+			["Floating · drag back to dock"] = "Откреплено · верни перетаскиванием",
+			["Floss"] = "Флосс",
+			["Flow Aura"] = "Аура: Поток",
+			["Fly Button"] = "Кнопка полёта",
+			["Fly Method"] = "Метод полёта",
+			["Fly Speed"] = "Скорость полёта",
+			["Fly"] = "Полёт",
+			["Fly: OFF"] = "Полёт: ВЫКЛ",
+			["Focus Distance"] = "Дистанция фокуса",
+			["Focus distance"] = "Дистанция фокуса",
+			["Fog control"] = "Туман",
+			["Fog end"] = "Конец тумана",
+			["Fog start"] = "Начало тумана",
+			["Font"] = "Шрифт",
+			["Fonts marked (A-Z) have no Cyrillic glyphs: Russian text stays in the default font."] = "У шрифтов с пометкой (A-Z) нет кириллицы: русский текст останется шрифтом по умолчанию.",
+			["Forget Secret"] = "Забыть секрет",
+			["Frames (surfaces)"] = "Фреймы (поверхности)",
+			["Free anims"] = "Анимации",
+			["Free bundles, emotes and skins"] = "Бесплатные бандлы, эмоции и скины",
+			["Frostbite"] = "Мороз",
+			["Frozen Bloom Aura"] = "Ледяное цветение (аура)",
+			["Fruit ESP"] = "Метки фруктов",
+			["Fruit"] = "Фрукты",
+			["Full bag"] = "Мешок полон",
+			["Full"] = "Полный",
+			["Fun"] = "Фан",
+			["Fun/Troll"] = "Фан/Тролл",
+			["Future Lighting"] = "Освещение Future",
+			["GUIDE"] = "ГИД",
+			["Galaxy Purple"] = "Галактика",
+			["Game Sounds Volume"] = "Громкость звуков игры",
+			["Game Sounds"] = "Звуки игры",
+			["Game"] = "Как в игре",
+			["Gears"] = "Снаряжение",
+			["Gems"] = "Гемы",
+			["General"] = "Общее",
+			["Get"] = "Скачать",
+			["Ghost (animated)"] = "Призрак (анимация)",
+			["Ghost"] = "Призрак",
+			["Glitch Acceleration"] = "Разгон в воздухе",
+			["Glitch Speed"] = "Скорость глитча",
+			["Glow (animated)"] = "Свечение (анимация)",
+			["Glow intensity"] = "Сила свечения",
+			["Glow radius"] = "Радиус свечения",
+			["Glow threshold"] = "Порог свечения",
+			["Glow"] = "Свечение",
+			["Go"] = "Найти",
+			["Golden Hour"] = "Золотой час",
+			["Golden Valley"] = "Золотая долина",
+			["Got"] = "Скачан",
+			["Gradient Angle"] = "Угол градиента",
+			["Gradient Stops"] = "Точки градиента",
+			["Gradient"] = "Градиент",
+			["Gravity Value"] = "Сила гравитации",
+			["Gravity"] = "Гравитация",
+			["Green button label"] = "Надпись на зелёной кнопке",
+			["Green"] = "Зелёный",
+			["Ground Fog"] = "Туман от земли",
+			["Group labels"] = "Названия групп",
+			["Guide"] = "Гид",
+			["Gun ESP"] = "ESP пистолета",
+			["Gun"] = "Пистолет",
+			["GunFired not found: retries and ping measurement are off, still searching"] = "GunFired не найден: ретраи и замер пинга выключены, ищу дальше",
+			["HD Realistic"] = "HD реализм",
+			["HD Wet"] = "HD мокрые",
+			["HD Worn"] = "HD потёртые",
+			["HWID copied"] = "HWID скопирован",
+			["Hair"] = "Волосы",
+			["Halloween Key"] = "Хэллоуин-ключ",
+			["Snow Tokens"] = "Снежинки",
+			["Minty Key"] = "Мятный ключ",
+			["Christmas 2026"] = "Новый год 2026",
+			["Christmas Visuals"] = "Новогодние визуалы",
+			["Event"] = "Ивент",
+			["Bag"] = "Сумка",
+			["Pass Tier"] = "Уровень пасса",
+			["Gifts Given"] = "Подарено подарков",
+			["Coin Filter"] = "Фильтр монет",
+			["All Coins"] = "Все монеты",
+			["Regular Coins"] = "Обычные монеты",
+			["Highlight Snow Tokens"] = "Подсветка снежинок (ESP)",
+			["Open Christmas Event"] = "Открыть ивент",
+			["Open Inventory"] = "Открыть инвентарь",
+			["Restore Local Event Items"] = "Сбросить визуальные предметы",
+			["New Year theme"] = "Новогодняя тема",
+			["New Year"] = "Новый год",
+			["Ruby"] = "Рубин",
+			["Halo"] = "Нимб",
+			["Hats"] = "Шляпы",
+			["Haze"] = "Дымка",
+			["Head"] = "Голова",
+			["Heart"] = "Сердце",
+			["Hearts"] = "Сердца",
+			["Heavenly Aura"] = "Аура: Небесная",
+			["Heavy"] = "Тяжёлый",
+			["Height"] = "Высота",
+			["Helicopter"] = "Вертолёт",
+			["Hero Flip"] = "Сальто",
+			["Hero"] = "Герой",
+			["Hidden from the list"] = "Убран из списка",
+			["Hidden"] = "Скрыт",
+			["Hide Dead"] = "Скрывать мёртвых",
+			["Hide server"] = "Скрыть сервер",
+			["Hide"] = "Скрыть",
+			["Highlight body"] = "Подсветка тела",
+			["Hip Height Value"] = "Высота",
+			["Hip Height"] = "Высота над землёй",
+			["Hip Hop"] = "Хип-хоп",
+			["Hold (don't stop when moving)"] = "Удержание (не стопить при движении)",
+			["Hold"] = "Удержание",
+			["Hop Mode"] = "Режим отскока",
+			["Hopping: %d/%d players"] = "Прыгаю: %d/%d игроков",
+			["Horizon offset"] = "Сдвиг горизонта",
+			["Horizon"] = "Горизонт",
+			["Horror"] = "Хоррор",
+			["Hour"] = "Час",
+			["House"] = "Хаус",
+			["Hover"] = "Левитация",
+			["Hump Duration (0 = hold)"] = "Длительность (0 = держать)",
+			["I have a problem"] = "У меня проблема",
+			["Ice & Love"] = "Лёд и любовь",
+			["Idle"] = "Стоя",
+			["Image Transparency"] = "Прозрачность картинки",
+			["Image is too large"] = "Фото слишком большое",
+			["Impact Effect"] = "Эффект попадания",
+			["Import Config"] = "Импорт конфига",
+			["Import config"] = "Импортировать",
+			["Import"] = "Импорт",
+			["In development"] = "В разработке",
+			["In saved"] = "В избранном",
+			["Indoor"] = "Внутри",
+			["Infinite Jump"] = "Бесконечный прыжок",
+			["Infinite Jumps"] = "Бесконечные прыжки",
+			["Innocent Win Farm"] = "Фарм побед за мирного",
+			["Innocent"] = "Мирный",
+			["Instant"] = "Мгновенно",
+			["Intensity"] = "Интенсивность",
+			["Interface sounds"] = "Звуки интерфейса",
+			["Interface"] = "Интерфейс",
+			["Inventory Values"] = "Цены в инвентаре",
+			["Invis"] = "Невидимка",
+			["Invis: OFF"] = "Невидимка: ВЫКЛ",
+			["Invisible Button"] = "Кнопка невидимки",
+			["Invisible"] = "Невидимость",
+			["Jacks"] = "Прыжки звездой",
+			["Jerk Off Tool (R15)"] = "Дрочка Р15",
+			["Jitter (anti-lead)"] = "Дрожание (против упреждения)",
+			["Jitter"] = "Дрожь",
+			["Join Discord"] = "Зайти в Discord",
+			["Join Job ID"] = "Зайти по Job ID",
+			["Join Small Server"] = "Малый сервер",
+			["Join Smallest Server"] = "Зайти где меньше игроков",
+			["Join link copied, open it in your browser"] = "Ссылка для входа скопирована, открой её в браузере",
+			["Join servers with other Pulse users"] = "Заходи на серверы к другим Pulse юзерам",
+			["Join"] = "Зайти",
+			["Joining..."] = "Захожу...",
+			["Joining: %d/%d players"] = "Захожу: %d/%d игроков",
+			["Jump Power Value"] = "Сила прыжка",
+			["Jump Power"] = "Сила прыжка",
+			["Jump to roles and players"] = "Телепорт к ролям и игрокам",
+			["Jump"] = "Прыжок",
+			["Just a troll who lives next to the radio. I watch sheriffs miss and murderers fail all day. Problem?"] = "Просто тролль, который живёт у радио. Целый день смотрю, как шерифы мажут, а мардеры фейлят. Проблемы?",
+			["Keep pitch"] = "Сохранять тон",
+			["Kept for this session only - executor has no writefile."] = "Только на эту сессию — у экзекутора нет writefile.",
+			["Key copied"] = "Ключ скопирован",
+			["Key"] = "Ключ",
+			["Keybinds"] = "Кейбинды",
+			["Kill All Murder Button"] = "Кнопка убить всех",
+			["Kill All"] = "Убить всех",
+			["Kill Aura"] = "Килл аура",
+			["Kill Distance"] = "Дистанция убийства",
+			["Kill Gun Players"] = "Убить всех с пистолетом",
+			["Kill Player"] = "Убить игрока",
+			["Kill Selected"] = "Убить выбранного",
+			["Kill Sound"] = "Звук убийства",
+			["Kill all on full bag (murder role)"] = "Убить всех при полном мешке (роль мардера)",
+			["Kill aura, knife throws and targets"] = "Килл аура, броски ножа и цели",
+			["KillAll: OFF"] = "Убить всех: ВЫКЛ",
+			["Killing"] = "Убивает",
+			["Kills"] = "Убийства",
+			["Knife Effects"] = "Эффекты ножа",
+			["Knife On Belt"] = "Нож на поясе",
+			["Knife Throw Aimbot"] = "Аимбот броска ножа",
+			["Knife Throw Button"] = "Кнопка броска ножа",
+			["Knife Throw"] = "Бросок ножа",
+			["Knife"] = "Нож",
+			["Lamp brightness"] = "Яркость ламп",
+			["Lamp shadows"] = "Тени от ламп",
+			["Language"] = "Язык",
+			["Laser"] = "Лазер",
+			["Last Drop"] = "Последний дроп",
+			["Latitude"] = "Широта",
+			["Launcher button"] = "Кнопка запуска",
+			["Legs"] = "Ноги",
+			["Less time = faster pickup"] = "Меньше секунд — быстрее подбор",
+			["Library"] = "Библиотека",
+			["Light colors"] = "Цвета света",
+			["Light level"] = "Уровень света",
+			["Light"] = "Свет",
+			["Lighting"] = "Освещение",
+			["Lightning"] = "Молния",
+			["Limit Distance"] = "Ограничить дистанцию",
+			["Link copied: discord.gg/pulsezone"] = "Ссылка скопирована: discord.gg/pulsezone",
+			["Links and ads are not allowed"] = "Ссылки и реклама запрещены",
+			["Links are not allowed"] = "Ссылки запрещены",
+			["List is empty - paste a link and press Add."] = "Список пуст — вставь ссылку и нажми Добавить.",
+			["Lo-Fi"] = "Лоу-фай",
+			["Load more"] = "Показать ещё",
+			["Loading skins"] = "Загрузка скинов",
+			["Loading"] = "Загрузка",
+			["Loading..."] = "Загрузка...",
+			["Lobby"] = "Лобби",
+			["Lock Color"] = "Цвет захвата",
+			["Look"] = "Образ",
+			["Looks"] = "Образы",
+			["Low FPS / lag"] = "Низкий FPS / лаги",
+			["Low Graphics"] = "Низкая графика",
+			["Low Quality"] = "Низкое качество",
+			["Magic Circle Aura"] = "Магический круг (аура)",
+			["Main"] = "Главная",
+			["Manual Delay"] = "Ручная задержка",
+			["Materials"] = "Материалы",
+			["Matrix"] = "Матрица",
+			["Max billboards"] = "Макс. меток",
+			["Max distance (0 = all)"] = "Макс. дистанция (0 = все)",
+			["Mention"] = "Упоминание",
+			["Menu & community"] = "Меню и комьюнити",
+			["Menu Font"] = "Шрифт меню",
+			["Menu key"] = "Клавиша меню",
+			["Menu"] = "Меню",
+			["Menu, configs and performance"] = "Меню, конфиги и производительность",
+			["Message is empty."] = "Сообщение пустое.",
+			["Message is too long"] = "Слишком длинное сообщение",
+			["Message is too old"] = "Сообщение слишком старое",
+			["Message not found"] = "Сообщение не найдено",
+			["Message text"] = "Текст сообщения",
+			["Message"] = "Сообщение",
+			["Midday"] = "Полдень",
+			["Midnight Blue"] = "Полуночный синий",
+			["Midnight"] = "Полночь",
+			["Mine"] = "Мои",
+			["Minimal"] = "Минимал",
+			["Mobile"] = "Телефон",
+			["Mode"] = "Режим",
+			["Moon size"] = "Размер луны",
+			["Moonlight"] = "Лунный свет",
+			["Morning"] = "Утро",
+			["Movement key"] = "Клавиша движения",
+			["Movement"] = "Передвижение",
+			["Movement, speed and protection"] = "Движение, скорость и защита",
+			["Muffled"] = "За стеной",
+			["Murder"] = "Убийца",
+			["Murderer Kill Farm"] = "Фарм убийств за мардера",
+			["Murderer"] = "Убийца",
+			["Music Player"] = "Плеер",
+			["Music Volume"] = "Громкость музыки",
+			["Music started, rain in "] = "Музыка пошла, дождь через ",
+			["Music"] = "Музыка",
+			["Mute game effects"] = "Убрать эффекты игры",
+			["Mute"] = "Без звука",
+			["Muzzle Flash"] = "Вспышка дула",
+			["My Configs"] = "Мои конфиги",
+			["My Songs"] = "Мои треки",
+			["My Themes"] = "Мои темы",
+			["My configs"] = "Мои конфиги",
+			["Mystic"] = "Мистика",
+			["NO STOCK"] = "НЕТ В СТОКЕ",
+			["Name (optional)"] = "Название (необязательно)",
+			["Natural"] = "Натуральный",
+			["Nebula"] = "Туманность",
+			["Need an http(s) link."] = "Нужна ссылка http(s).",
+			["Neon Brightness"] = "Неон: яркость",
+			["Neon City"] = "Неоновый город",
+			["Neon Clock"] = "Неон: время суток",
+			["Neon Cyber"] = "Неон Кибер",
+			["Neon Exposure"] = "Неон: экспозиция",
+			["Neon Haze"] = "Неон: дымка",
+			["Neon Night"] = "Неоновая ночь",
+			["Neon Purple"] = "Неон Фиолет",
+			["Neon glow"] = "Свечение неона",
+			["Neon"] = "Неон",
+			["New Pulse X aim: predicts movement, beats speed and desync cheaters and waits for a clean shot near walls. Shot Timing, Sticky Target, knife throw aim and Auto Throw. Backtrack shows where the server really sees players. Plus Anti Aim with desync modes, Anti Coin, a Fling panel and Pick Up Gun from any distance."] = "Новый аим Pulse X: предугадывает движение, пробивает читеров со скоростью и десинком и ждёт чистый выстрел у стен. Shot Timing, Sticky Target, аим броска ножа и Auto Throw. Backtrack показывает, где игрока реально видит сервер. А ещё Anti Aim с режимами десинка, Anti Coin, панель флинга и подбор пистолета с любой дистанции.",
+			["New config"] = "Новый конфиг",
+			["New messages"] = "Новые сообщения",
+			["New"] = "Новые",
+			["Next look"] = "Следующий образ",
+			["Next"] = "Дальше",
+			["Night Brightness"] = "Ночь: яркость",
+			["Night Clock"] = "Ночь: время суток",
+			["Night Exposure"] = "Ночь: экспозиция",
+			["Night Haze"] = "Ночь: плотность дымки",
+			["Night"] = "Ночь",
+			["No Clip (walk through walls)"] = "No Clip (сквозь стены)",
+			["No Clip Camera"] = "Камера сквозь стены",
 			["No Clip Key"] = "No Clip",
-			["No Clip"] = "РЎРєРІРѕР·СЊ РѕР±СЉРµРєС‚С‹",
-			["No HWID for this message"] = "РЈ СЃРѕРѕР±С‰РµРЅРёСЏ РЅРµС‚ HWID",
-			["No Map Lights"] = "Р‘РµР· Р»Р°РјРї РєР°СЂС‚С‹",
-			["No Particles"] = "Р‘РµР· С‡Р°СЃС‚РёС†",
-			["No Post Effects"] = "Р‘РµР· РїРѕСЃС‚-СЌС„С„РµРєС‚РѕРІ",
-			["No Pulse users on other servers"] = "РќР° РґСЂСѓРіРёС… СЃРµСЂРІРµСЂР°С… Pulse СЋР·РµСЂРѕРІ РЅРµС‚",
-			["No Shadows"] = "Р‘РµР· С‚РµРЅРµР№",
-			["No Textures"] = "Р‘РµР· С‚РµРєСЃС‚СѓСЂ",
-			["No admin secret saved - the backend will reject this."] = "РЎРµРєСЂРµС‚ РЅРµ СЃРѕС…СЂР°РЅС‘РЅ вЂ” СЃРµСЂРІРµСЂ РѕС‚РєР»РѕРЅРёС‚ Р·Р°РїСЂРѕСЃ.",
-			["No atmosphere"] = "Р‘РµР· Р°С‚РјРѕСЃС„РµСЂС‹",
-			["No configs yet"] = "РљРѕРЅС„РёРіРѕРІ РїРѕРєР° РЅРµС‚",
-			["No connection"] = "РќРµС‚ СЃРІСЏР·Рё",
-			["No favorites yet save bundles/emotes from the other sub-tabs."] = "РР·Р±СЂР°РЅРЅРѕРіРѕ РїРѕРєР° РЅРµС‚ вЂ” СЃРѕС…СЂР°РЅСЏР№ Р±Р°РЅРґР»С‹ Рё СЌРјРѕС†РёРё РЅР° СЃРѕСЃРµРґРЅРёС… РІРєР»Р°РґРєР°С….",
-			["No favorites yet"] = "Р’ РёР·Р±СЂР°РЅРЅРѕРј РїСѓСЃС‚Рѕ",
-			["No keybinds set"] = "РљРµР№Р±РёРЅРґС‹ РЅРµ Р·Р°РґР°РЅС‹",
-			["No map loaded"] = "РљР°СЂС‚Р° РµС‰С‘ РЅРµ Р·Р°РіСЂСѓР¶РµРЅР°",
-			["No messages yet"] = "РЎРѕРѕР±С‰РµРЅРёР№ РїРѕРєР° РЅРµС‚",
-			["No players in the server"] = "РќР° СЃРµСЂРІРµСЂРµ РЅРµС‚ РёРіСЂРѕРєРѕРІ",
-			["No players"] = "РќРµС‚ РёРіСЂРѕРєРѕРІ",
-			["No published configs"] = "РќРµС‚ РѕРїСѓР±Р»РёРєРѕРІР°РЅРЅС‹С… РєРѕРЅС„РёРіРѕРІ",
-			["No rights"] = "РќРµС‚ РїСЂР°РІ",
-			["No saved configs"] = "РќРµС‚ РёР·Р±СЂР°РЅРЅС‹С… РєРѕРЅС„РёРіРѕРІ",
-			["No secret yet - broadcasts will be rejected with 403."] = "РЎРµРєСЂРµС‚Р° РїРѕРєР° РЅРµС‚ вЂ” РѕР±СЉСЏРІР»РµРЅРёСЏ РІРµСЂРЅСѓС‚ 403.",
-			["No servers found, try again"] = "РЎРµСЂРІРµСЂРѕРІ РЅРµ РЅР°С€С‘Р» вЂ” РїРѕРїСЂРѕР±СѓР№ РµС‰С‘ СЂР°Р·",
-			["No shadows"] = "Р‘РµР· С‚РµРЅРµР№",
-			["No songs add ID + name above"] = "РўСЂРµРєРѕРІ РЅРµС‚ вЂ” РґРѕР±Р°РІСЊ ID Рё РЅР°Р·РІР°РЅРёРµ РІС‹С€Рµ",
-			["No songs"] = "РЎРїРёСЃРѕРє РїСѓСЃС‚",
-			["No votes"] = "РќРµС‚ РѕС†РµРЅРѕРє",
-			["Noir"] = "РќСѓР°СЂ",
-			["None"] = "РќРµС‚",
-			["Not allowed"] = "РќРµР»СЊР·СЏ",
-			["Not enough"] = "РќРµ С…РІР°С‚Р°РµС‚",
-			["Not sent"] = "РќРµ РѕС‚РїСЂР°РІР»РµРЅРѕ",
-			["Nothing found"] = "РќРёС‡РµРіРѕ РЅРµ РЅР°Р№РґРµРЅРѕ",
-			["Nothing played yet"] = "Р•С‰С‘ РЅРёС‡РµРіРѕ РЅРµ РёРіСЂР°Р»Рѕ",
-			["Nothing playing"] = "РќРёС‡РµРіРѕ РЅРµ РёРіСЂР°РµС‚",
-			["Nothing selected"] = "РўСЂРµРє РЅРµ РІС‹Р±СЂР°РЅ",
-			["Notification"] = "РЈРІРµРґРѕРјР»РµРЅРёРµ",
-			["Off"] = "Р’С‹РєР»",
-			["On-screen Player"] = "РџР»РµРµСЂ РЅР° СЌРєСЂР°РЅРµ",
-			["On-screen buttons (mobile). Hold & drag a button to move it, tap to use."] = "Р­РєСЂР°РЅРЅС‹Рµ РєРЅРѕРїРєРё (РјРѕР±.). Р—Р°Р¶РјРё Рё С‚Р°С‰Рё РєРЅРѕРїРєСѓ, С‡С‚РѕР±С‹ РґРІРёРіР°С‚СЊ, С‚Р°РїРЅРё вЂ” С‡С‚РѕР±С‹ РЅР°Р¶Р°С‚СЊ.",
-			["On-screen buttons for touch"] = "РљРЅРѕРїРєРё РЅР° СЌРєСЂР°РЅРµ РґР»СЏ С‚РµР»РµС„РѕРЅР°",
-			["Once a minute"] = "РџРёСЃР°С‚СЊ РјРѕР¶РЅРѕ СЂР°Р· РІ РјРёРЅСѓС‚Сѓ",
-			["One of the best scripts for Grow a Garden 2"] = "РћРґРёРЅ РёР· Р»СѓС‡С€РёС… СЃРєСЂРёРїС‚РѕРІ РґР»СЏ Grow a Garden 2",
-			["Online"] = "РћРЅР»Р°Р№РЅ",
-			["Only Legendary+"] = "РўРѕР»СЊРєРѕ Legendary+",
-			["Opacity"] = "РќРµРїСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ",
-			["Open Delay"] = "Р—Р°РґРµСЂР¶РєР° РѕС‚РєСЂС‹С‚РёСЏ",
-			["Open Once"] = "РћС‚РєСЂС‹С‚СЊ 1",
-			["Open a ticket in our Discord. Real people answer there, not trolls. Mostly."] = "РћС‚РєСЂРѕР№ С‚РёРєРµС‚ РІ РЅР°С€РµРј Discord. РўР°Рј РѕС‚РІРµС‡Р°СЋС‚ Р¶РёРІС‹Рµ Р»СЋРґРё, Р° РЅРµ С‚СЂРѕР»Р»Рё. Р’ РѕСЃРЅРѕРІРЅРѕРј.",
-			["Opened"] = "РћС‚РєСЂС‹С‚Рѕ",
-			["Opening"] = "РћС‚РєСЂС‹РІР°РµС‚",
-			["Optimizer (ON)"] = "РћРїС‚РёРјРёР·Р°С‚РѕСЂ (Р’РљР›)",
-			["Optimizer"] = "РћРїС‚РёРјРёР·Р°С‚РѕСЂ",
-			["Orbit (anti-median)"] = "РћСЂР±РёС‚Р° (РїСЂРѕС‚РёРІ РјРµРґРёР°РЅС‹)",
-			["Orbit"] = "РћСЂР±РёС‚Р°",
-			["Orbs"] = "РЎС„РµСЂС‹",
-			["Origin"] = "РћС‚РєСѓРґР°",
-			["Original"] = "РћСЂРёРіРёРЅР°Р»",
-			["Our Discord"] = "РќР°С€ Discord",
-			["Outdoor"] = "РЎРЅР°СЂСѓР¶Рё",
-			["Outline"] = "РћР±РІРѕРґРєР°",
-			["Overcast"] = "РџР°СЃРјСѓСЂРЅРѕ",
-			["Overview"] = "РћР±Р·РѕСЂ",
-			["Panel color"] = "Р¦РІРµС‚ РїР°РЅРµР»Рё",
-			["Panels are floating"] = "РџР°РЅРµР»Рё РѕС‚РєСЂРµРїР»РµРЅС‹",
-			["Particles"] = "Р§Р°СЃС‚РёС†С‹",
-			["Parts"] = "Р§Р°СЃС‚Рё",
-			["Paste Job ID first"] = "РЎРЅР°С‡Р°Р»Р° РІСЃС‚Р°РІСЊ Job ID",
-			["Pastel"] = "РџР°СЃС‚РµР»СЊ",
-			["Path Finder"] = "РџРѕРёСЃРє РїСѓС‚Рё",
-			["Paused"] = "РџР°СѓР·Р°",
-			["Pay With"] = "РћРїР»Р°С‚Р°",
-			["Performance"] = "РџСЂРѕРёР·РІРѕРґРёС‚РµР»СЊРЅРѕСЃС‚СЊ",
-			["Pet ESP"] = "РњРµС‚РєРё РїРёС‚РѕРјС†РµРІ",
-			["Pets"] = "РџРёС‚РѕРјС†С‹",
-			["Phonk"] = "Р¤РѕРЅРє",
-			["Photo Studio"] = "Р¤РѕС‚РѕСЃС‚СѓРґРёСЏ",
-			["Photo"] = "Р¤РѕС‚Рѕ",
-			["Photoreal"] = "Р¤РѕС‚РѕСЂРµР°Р»РёР·Рј",
-			["Pick Up Gun"] = "РџРѕРґР±РёСЂР°С‚СЊ РїРёСЃС‚РѕР»РµС‚",
+			["No Clip"] = "Сквозь объекты",
+			["No HWID for this message"] = "У сообщения нет HWID",
+			["No Map Lights"] = "Без ламп карты",
+			["No Particles"] = "Без частиц",
+			["No Post Effects"] = "Без пост-эффектов",
+			["No Pulse users on other servers"] = "На других серверах Pulse юзеров нет",
+			["No Shadows"] = "Без теней",
+			["No Textures"] = "Без текстур",
+			["No admin secret saved - the backend will reject this."] = "Секрет не сохранён — сервер отклонит запрос.",
+			["No atmosphere"] = "Без атмосферы",
+			["No configs yet"] = "Конфигов пока нет",
+			["No connection"] = "Нет связи",
+			["No favorites yet save bundles/emotes from the other sub-tabs."] = "Избранного пока нет — сохраняй бандлы и эмоции на соседних вкладках.",
+			["No favorites yet"] = "В избранном пусто",
+			["No keybinds set"] = "Кейбинды не заданы",
+			["No map loaded"] = "Карта ещё не загружена",
+			["No messages yet"] = "Сообщений пока нет",
+			["No players in the server"] = "На сервере нет игроков",
+			["No players"] = "Нет игроков",
+			["No published configs"] = "Нет опубликованных конфигов",
+			["No rights"] = "Нет прав",
+			["No saved configs"] = "Нет избранных конфигов",
+			["No secret yet - broadcasts will be rejected with 403."] = "Секрета пока нет — объявления вернут 403.",
+			["No servers found, try again"] = "Серверов не нашёл — попробуй ещё раз",
+			["No shadows"] = "Без теней",
+			["No songs add ID + name above"] = "Треков нет — добавь ID и название выше",
+			["No songs"] = "Список пуст",
+			["No votes"] = "Нет оценок",
+			["Noir"] = "Нуар",
+			["None"] = "Нет",
+			["Not allowed"] = "Нельзя",
+			["Not enough"] = "Не хватает",
+			["Not sent"] = "Не отправлено",
+			["Nothing found"] = "Ничего не найдено",
+			["Nothing played yet"] = "Ещё ничего не играло",
+			["Nothing playing"] = "Ничего не играет",
+			["Nothing selected"] = "Трек не выбран",
+			["Notification"] = "Уведомление",
+			["Off"] = "Выкл",
+			["On-screen Player"] = "Плеер на экране",
+			["On-screen buttons (mobile). Hold & drag a button to move it, tap to use."] = "Экранные кнопки (моб.). Зажми и тащи кнопку, чтобы двигать, тапни — чтобы нажать.",
+			["On-screen buttons for touch"] = "Кнопки на экране для телефона",
+			["Once a minute"] = "Писать можно раз в минуту",
+			["One of the best scripts for Grow a Garden 2"] = "Один из лучших скриптов для Grow a Garden 2",
+			["Online"] = "Онлайн",
+			["Only Legendary+"] = "Только Legendary+",
+			["Opacity"] = "Непрозрачность",
+			["Open Delay"] = "Задержка открытия",
+			["Open Once"] = "Открыть 1",
+			["Open a ticket in our Discord. Real people answer there, not trolls. Mostly."] = "Открой тикет в нашем Discord. Там отвечают живые люди, а не тролли. В основном.",
+			["Opened"] = "Открыто",
+			["Opening"] = "Открывает",
+			["Optimizer (ON)"] = "Оптимизатор (ВКЛ)",
+			["Optimizer"] = "Оптимизатор",
+			["Orbit (anti-median)"] = "Орбита (против медианы)",
+			["Orbit"] = "Орбита",
+			["Orbs"] = "Сферы",
+			["Origin"] = "Откуда",
+			["Original"] = "Оригинал",
+			["Our Discord"] = "Наш Discord",
+			["Outdoor"] = "Снаружи",
+			["Outline"] = "Обводка",
+			["Overcast"] = "Пасмурно",
+			["Overview"] = "Обзор",
+			["Panel color"] = "Цвет панели",
+			["Panels are floating"] = "Панели откреплены",
+			["Particles"] = "Частицы",
+			["Parts"] = "Части",
+			["Paste Job ID first"] = "Сначала вставь Job ID",
+			["Pastel"] = "Пастель",
+			["Path Finder"] = "Поиск пути",
+			["Paused"] = "Пауза",
+			["Pay With"] = "Оплата",
+			["Performance"] = "Производительность",
+			["Pet ESP"] = "Метки питомцев",
+			["Pets"] = "Питомцы",
+			["Phonk"] = "Фонк",
+			["Photo Studio"] = "Фотостудия",
+			["Photo"] = "Фото",
+			["Photoreal"] = "Фотореализм",
+			["Pick Up Gun"] = "Подбирать пистолет",
 			["Pick a target (window, frames, toggles, slider), color it with the picker or enable Gradient and color each stop. The menu updates live. Save with a name; custom themes go into your configs too."] = "(,,, )..;.",
-			["Picking Gun"] = "РџРѕРґР±РѕСЂ РїРёСЃС‚РѕР»РµС‚Р°",
-			["Pickup Distance"] = "Р”РёСЃС‚Р°РЅС†РёСЏ РїРѕРґР±РѕСЂР°",
-			["Pin"] = "Р—Р°РєСЂРµРїРёС‚СЊ",
-			["Pink"] = "Р РѕР·РѕРІС‹Р№",
-			["Pinned"] = "Р—Р°РєСЂРµРїР»С‘РЅ",
-			["Pitch"] = "РўРѕРЅ",
-			["Plasma"] = "РџР»Р°Р·РјР°",
-			["Plastic Materials"] = "РџР»Р°СЃС‚РёРєРѕРІС‹Рµ РјР°С‚РµСЂРёР°Р»С‹",
-			["Play For Everyone"] = "Р’РєР»СЋС‡РёС‚СЊ РІСЃРµРј",
-			["Play all"] = "РЎР»СѓС€Р°С‚СЊ РІСЃРµ",
-			["Play your songs in the round"] = "РўРІРѕСЏ РјСѓР·С‹РєР° РІ СЂР°СѓРЅРґРµ",
-			["Player Menu"] = "РњРµРЅСЋ РёРіСЂРѕРєР°",
-			["Player not found"] = "РРіСЂРѕРє РЅРµ РЅР°Р№РґРµРЅ",
-			["Player"] = "РРіСЂРѕРє",
-			["Players ESP"] = "РњРµС‚РєРё РёРіСЂРѕРєРѕРІ",
-			["Players"] = "РРіСЂРѕРєРё",
+			["Picking Gun"] = "Подбор пистолета",
+			["Pickup Distance"] = "Дистанция подбора",
+			["Pin"] = "Закрепить",
+			["Pink"] = "Розовый",
+			["Pinned"] = "Закреплён",
+			["Pitch"] = "Тон",
+			["Plasma"] = "Плазма",
+			["Plastic Materials"] = "Пластиковые материалы",
+			["Play For Everyone"] = "Включить всем",
+			["Play all"] = "Слушать все",
+			["Play your songs in the round"] = "Твоя музыка в раунде",
+			["Player Menu"] = "Меню игрока",
+			["Player not found"] = "Игрок не найден",
+			["Player"] = "Игрок",
+			["Players ESP"] = "Метки игроков",
+			["Players"] = "Игроки",
 			["Players: %d/%d Ping: %d ms"] = "Players: %d/%d Ping: %d ms",
-			["Playing locally: "] = "РРіСЂР°РµС‚ Р»РѕРєР°Р»СЊРЅРѕ: ",
-			["Playing"] = "РРіСЂР°РµС‚",
-			["Playing. Preloaded clients start instantly."] = "РРіСЂР°РµС‚. РЈ РєРѕРіРѕ РїСЂРµРґР·Р°РіСЂСѓР¶РµРЅРѕ вЂ” РЅР°С‡РЅС‘С‚СЃСЏ СЃСЂР°Р·Сѓ.",
-			["Plays the track for everyone, then drops props from the sky."] = "Р’РєР»СЋС‡Р°РµС‚ С‚СЂРµРє РІСЃРµРј, Р·Р°С‚РµРј СЃ РЅРµР±Р° РЅР°С‡РёРЅР°СЋС‚ РїР°РґР°С‚СЊ РїСЂРѕРїС‹.",
-			["Point Blank (1 stud)"] = "Р’ СѓРїРѕСЂ (1 СЃС‚Р°Рґ)",
-			["Pop"] = "РџРѕРї",
-			["Popular"] = "РџРѕРїСѓР»СЏСЂРЅС‹Рµ",
-			["Pranks, flings, toys and emotes"] = "РџСЂРёРєРѕР»С‹, С„Р»РёРЅРі, РёРіСЂСѓС€РєРё Рё СЌРјРѕС†РёРё",
-			["Prediction (ms)"] = "РџСЂРµРґРёРєС‚ (РјСЃ)",
-			["Prediction Lead %"] = "Р›РёРґ РїСЂРµРґРёРєС‚Р° %",
-			["Prediction"] = "РћР±РјР°РЅ СѓРїСЂРµР¶РґРµРЅРёСЏ",
-			["Preload For Everyone"] = "РџСЂРµРґР·Р°РіСЂСѓР·РёС‚СЊ РІСЃРµРј",
-			["Presets"] = "Р“РѕС‚РѕРІС‹Рµ СЃРєРёРЅС‹",
-			["Press"] = "РќР°Р¶Р°С‚РёРµ",
-			["Preview Kill"] = "РџСЂРѕСЃР»СѓС€Р°С‚СЊ СѓР±РёР№СЃС‚РІРѕ",
-			["Preview Roles"] = "РџСЂРѕСЃР»СѓС€Р°С‚СЊ СЂРѕР»Рё",
-			["Preview Shot"] = "РџСЂРѕСЃР»СѓС€Р°С‚СЊ РІС‹СЃС‚СЂРµР»",
-			["Preview Tracer"] = "РџРѕРєР°Р·Р°С‚СЊ С‚СЂРµР№СЃРµСЂ",
-			["Preview Victory"] = "РџСЂРѕСЃР»СѓС€Р°С‚СЊ РїРѕР±РµРґСѓ",
-			["Private server"] = "РџСЂРёРІР°С‚РЅС‹Р№ СЃРµСЂРІРµСЂ",
-			["Pro Clarity"] = "Р§С‘С‚РєРѕСЃС‚СЊ",
-			["Problem? Heh. I'm Trolly, the Pulse Hub guide. Need something?"] = "РџСЂРѕР±Р»РµРјС‹? РҐРµ-С…Рµ. РЇ РўСЂРѕР»Р»Рё, РіРёРґ Pulse Hub. Р§РµРј РїРѕРјРѕС‡СЊ?",
-			["Props"] = "РџСЂРµРґРјРµС‚С‹",
-			["Protection"] = "Р—Р°С‰РёС‚Р°",
-			["Publish config"] = "РџСѓР±Р»РёРєР°С†РёСЏ РєРѕРЅС„РёРіР°",
-			["Publish"] = "РћРїСѓР±Р»РёРєРѕРІР°С‚СЊ",
-			["Published %d/%d"] = "РћРїСѓР±Р»РёРєРѕРІР°РЅРѕ %d/%d",
-			["Published from this device"] = "РћРїСѓР±Р»РёРєРѕРІР°РЅ СЃ СЌС‚РѕРіРѕ СѓСЃС‚СЂРѕР№СЃС‚РІР°",
-			["Published"] = "РћРїСѓР±Р»РёРєРѕРІР°РЅРѕ",
-			["Publishing is blocked for you"] = "РџСѓР±Р»РёРєР°С†РёСЏ РґР»СЏ С‚РµР±СЏ Р·Р°РєСЂС‹С‚Р°",
-			["Pulse (animated)"] = "РџСѓР»СЊСЃ (Р°РЅРёРјР°С†РёСЏ)",
-			["Pulse (site)"] = "Pulse (СЃР°Р№С‚)",
-			["Pulse Hub for Murder Mystery 2"] = "Pulse Hub РґР»СЏ Murder Mystery 2",
-			["Pulse Hub is in beta"] = "Pulse Hub РІ Р±РµС‚Рµ",
-			["Pulse Hub is in beta:>"] = "Pulse Hub РІ Р±РµС‚Рµ:>",
-			["Pulse Hub was rebuilt almost from scratch: new menu, new aim, new ESP and a pile of new features. Pick a topic!"] = "Pulse Hub РїРµСЂРµРґРµР»Р°РЅ РїРѕС‡С‚Рё СЃ РЅСѓР»СЏ: РЅРѕРІРѕРµ РјРµРЅСЋ, РЅРѕРІС‹Р№ Р°РёРј, РЅРѕРІС‹Р№ ESP Рё РєСѓС‡Р° РЅРѕРІС‹С… С„СѓРЅРєС†РёР№. Р’С‹Р±РёСЂР°Р№ С‚РµРјСѓ!",
-			["Pulse Users"] = "Pulse СЋР·РµСЂС‹",
-			["Pulse"] = "РџСѓР»СЊСЃ",
-			["Purple"] = "Р¤РёРѕР»РµС‚РѕРІС‹Р№",
-			["Push Volume Now"] = "РџСЂРёРјРµРЅРёС‚СЊ РіСЂРѕРјРєРѕСЃС‚СЊ",
-			["Quality"] = "РљР°С‡РµСЃС‚РІРѕ",
-			["Quick Teleport"] = "Р‘С‹СЃС‚СЂС‹Р№ С‚РµР»РµРїРѕСЂС‚",
+			["Playing locally: "] = "Играет локально: ",
+			["Playing"] = "Играет",
+			["Playing. Preloaded clients start instantly."] = "Играет. У кого предзагружено — начнётся сразу.",
+			["Plays the track for everyone, then drops props from the sky."] = "Включает трек всем, затем с неба начинают падать пропы.",
+			["Point Blank (1 stud)"] = "В упор (1 стад)",
+			["Pop"] = "Поп",
+			["Popular"] = "Популярные",
+			["Pranks, flings, toys and emotes"] = "Приколы, флинг, игрушки и эмоции",
+			["Prediction (ms)"] = "Предикт (мс)",
+			["Prediction Lead %"] = "Лид предикта %",
+			["Prediction"] = "Обман упреждения",
+			["Preload For Everyone"] = "Предзагрузить всем",
+			["Presets"] = "Готовые скины",
+			["Press"] = "Нажатие",
+			["Preview Kill"] = "Прослушать убийство",
+			["Preview Roles"] = "Прослушать роли",
+			["Preview Shot"] = "Прослушать выстрел",
+			["Preview Tracer"] = "Показать трейсер",
+			["Preview Victory"] = "Прослушать победу",
+			["Private server"] = "Приватный сервер",
+			["Pro Clarity"] = "Чёткость",
+			["Problem? Heh. I'm Trolly, the Pulse Hub guide. Need something?"] = "Проблемы? Хе-хе. Я Тролли, гид Pulse Hub. Чем помочь?",
+			["Props"] = "Предметы",
+			["Protection"] = "Защита",
+			["Publish config"] = "Публикация конфига",
+			["Publish"] = "Опубликовать",
+			["Published %d/%d"] = "Опубликовано %d/%d",
+			["Published from this device"] = "Опубликован с этого устройства",
+			["Published"] = "Опубликовано",
+			["Publishing is blocked for you"] = "Публикация для тебя закрыта",
+			["Pulse (animated)"] = "Пульс (анимация)",
+			["Pulse (site)"] = "Pulse (сайт)",
+			["Pulse Hub for Murder Mystery 2"] = "Pulse Hub для Murder Mystery 2",
+			["Pulse Hub is in beta"] = "Pulse Hub в бете",
+			["Pulse Hub is in beta:>"] = "Pulse Hub в бете:>",
+			["Pulse Hub was rebuilt almost from scratch: new menu, new aim, new ESP and a pile of new features. Pick a topic!"] = "Pulse Hub переделан почти с нуля: новое меню, новый аим, новый ESP и куча новых функций. Выбирай тему!",
+			["Pulse Users"] = "Pulse юзеры",
+			["Pulse"] = "Пульс",
+			["Purple"] = "Фиолетовый",
+			["Push Volume Now"] = "Применить громкость",
+			["Quality"] = "Качество",
+			["Quick Teleport"] = "Быстрый телепорт",
 			["R&B"] = "R&B",
-			["RU Rap"] = "Р СѓСЃСЃРєРёР№ СЂСЌРї",
-			["Radio not equipped buy & wear the Radio gamepass"] = "Р Р°РґРёРѕ РЅРµ РЅР°РґРµС‚Рѕ вЂ” РєСѓРїРё Рё РЅР°РґРµРЅСЊ РіРµР№РјРїР°СЃСЃ Radio",
-			["Radio not equipped"] = "Р Р°РґРёРѕ РЅРµ РЅР°РґРµС‚Рѕ",
-			["Rain Count"] = "РЎРєРѕР»СЊРєРѕ С€С‚СѓРє",
-			["Rain Delay"] = "Р—Р°РґРµСЂР¶РєР° РїРµСЂРµРґ РґРѕР¶РґС‘Рј",
-			["Rain Lifetime"] = "РЎРєРѕР»СЊРєРѕ РІРёСЃСЏС‚",
-			["Rain Party"] = "Р”РѕР¶РґСЊ",
-			["Rain Preload Wait"] = "РћР¶РёРґР°РЅРёРµ Р·Р°РіСЂСѓР·РєРё",
-			["Rain Size"] = "Р Р°Р·РјРµСЂ",
-			["Rain effect is not loaded."] = "Р­С„С„РµРєС‚ РґРѕР¶РґСЏ РЅРµ Р·Р°РіСЂСѓР¶РµРЅ.",
-			["Rain started for you. Others need the admin secret."] = "РЈ С‚РµР±СЏ Р·Р°РїСѓС‰РµРЅРѕ. Р”Р»СЏ РѕСЃС‚Р°Р»СЊРЅС‹С… РЅСѓР¶РµРЅ СЃРµРєСЂРµС‚ Р°РґРјРёРЅР°.",
-			["Rain"] = "РљР°РїР»Рё",
-			["Rainbow Tracers"] = "Р Р°РґСѓР¶РЅС‹Рµ С‚СЂРµР№СЃРµСЂС‹",
-			["Rainbow"] = "Р Р°РґСѓРіР°",
-			["Rainy Night"] = "Р”РѕР¶РґР»РёРІР°СЏ РЅРѕС‡СЊ",
-			["Random song each round"] = "РЎР»СѓС‡Р°Р№РЅС‹Р№ С‚СЂРµРє РєР°Р¶РґС‹Р№ СЂР°СѓРЅРґ",
-			["Random"] = "РЎР»СѓС‡Р°Р№РЅРѕ",
-			["Rarity"] = "Р РµРґРєРѕСЃС‚СЊ",
-			["Rate this config"] = "РћС†РµРЅРё РєРѕРЅС„РёРі",
-			["Rate"] = "РЎРєРѕСЂРѕСЃС‚СЊ",
-			["Rating saved"] = "РћС†РµРЅРєР° СЃРѕС…СЂР°РЅРµРЅР°",
-			["Ray intensity"] = "РЎРёР»Р° Р»СѓС‡РµР№",
-			["Ray spread"] = "Р Р°Р·Р±СЂРѕСЃ Р»СѓС‡РµР№",
-			["Re-run the loader and make sure your executor is up to date. Still nothing? Open a ticket in our Discord with a screenshot of the F9 console."] = "РџРµСЂРµР·Р°РїСѓСЃС‚Рё Р»РѕР°РґРµСЂ Рё РїСЂРѕРІРµСЂСЊ, С‡С‚Рѕ СЌРєР·РµРєСѓС‚РѕСЂ РѕР±РЅРѕРІР»С‘РЅ. РќРµ РїРѕРјРѕРіР»Рѕ? РћС‚РєСЂРѕР№ С‚РёРєРµС‚ РІ РЅР°С€РµРј Discord Рё РїСЂРёР»РѕР¶Рё СЃРєСЂРёРЅ РєРѕРЅСЃРѕР»Рё F9.",
-			["React"] = "Р РµР°РєС†РёСЏ",
-			["Reaction failed"] = "Р РµР°РєС†РёСЏ РЅРµ РїРѕСЃС‚Р°РІР»РµРЅР°",
-			["Ready"] = "Р“РѕС‚РѕРІ",
-			["Real weapon"] = "РќР°СЃС‚РѕСЏС‰РµРµ РѕСЂСѓР¶РёРµ",
-			["Real weapons back"] = "РќР°СЃС‚РѕСЏС‰РµРµ РѕСЂСѓР¶РёРµ РІРѕР·РІСЂР°С‰РµРЅРѕ",
-			["Realistic Brightness"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№: СЏСЂРєРѕСЃС‚СЊ",
-			["Realistic Exposure"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№: СЌРєСЃРїРѕР·РёС†РёСЏ",
-			["Realistic Haze"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№: РїР»РѕС‚РЅРѕСЃС‚СЊ РґС‹РјРєРё",
-			["Realistic Time"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№: РІСЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Realistic"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№",
-			["Recent"] = "РќРµРґР°РІРЅРёРµ",
-			["Red"] = "РљСЂР°СЃРЅС‹Р№",
-			["Reflections"] = "РћС‚СЂР°Р¶РµРЅРёСЏ",
-			["Rejoin Server"] = "РџРµСЂРµР·Р°Р№С‚Рё РЅР° СЃРµСЂРІРµСЂ",
-			["Rejoin"] = "РџРµСЂРµР·Р°Р№С‚Рё",
-			["Rejoin, hop and server info"] = "РџРµСЂРµР·Р°С…РѕРґ, СЃРјРµРЅР° Рё РёРЅС„Рѕ СЃРµСЂРІРµСЂР°",
-			["Rejoining..."] = "РџРµСЂРµР·Р°С…РѕРґ...",
-			["Remove Particles/Effects"] = "РЈР±СЂР°С‚СЊ С‡Р°СЃС‚РёС†С‹/СЌС„С„РµРєС‚С‹",
-			["Remove Reflections"] = "РЈР±РёСЂР°С‚СЊ РѕС‚СЂР°Р¶РµРЅРёСЏ",
-			["Remove Skin"] = "РЎРЅСЏС‚СЊ СЃРєРёРЅ",
-			["Remove Textures"] = "РЈР±СЂР°С‚СЊ С‚РµРєСЃС‚СѓСЂС‹",
-			["Remove all"] = "РЎРЅСЏС‚СЊ РІСЃРµ",
-			["Removed"] = "РЈРґР°Р»РµРЅРѕ",
-			["Render distance"] = "Р”РёСЃС‚Р°РЅС†РёСЏ РѕС‚СЂРёСЃРѕРІРєРё",
-			["Repeat"] = "РџРѕРІС‚РѕСЂ",
-			["Reply to you"] = "РћС‚РІРµС‚ РІР°Рј",
-			["Reply"] = "РћС‚РІРµС‚РёС‚СЊ",
-			["Replying to"] = "РћС‚РІРµС‚ РґР»СЏ",
-			["Report sent"] = "Р–Р°Р»РѕР±Р° РѕС‚РїСЂР°РІР»РµРЅР°",
-			["Report"] = "РџРѕР¶Р°Р»РѕРІР°С‚СЊСЃСЏ",
-			["Reset All Settings"] = "РЎР±СЂРѕСЃРёС‚СЊ РІСЃРµ РЅР°СЃС‚СЂРѕР№РєРё",
-			["Reset To Real"] = "Р’РµСЂРЅСѓС‚СЊ РЅР°СЃС‚РѕСЏС‰РµРµ РѕСЂСѓР¶РёРµ",
-			["Reset UIS Position"] = "РЎР±СЂРѕСЃРёС‚СЊ РїРѕР·РёС†РёСЋ UIS",
-			["Reset all settings?"] = "РЎР±СЂРѕСЃРёС‚СЊ РІСЃРµ РЅР°СЃС‚СЂРѕР№РєРё?",
-			["Reset appearance"] = "РЎР±СЂРѕСЃРёС‚СЊ РІРЅРµС€РЅРёР№ РІРёРґ",
-			["Reset done"] = "РЎР±СЂРѕСЃ РІС‹РїРѕР»РЅРµРЅ",
-			["Reset to default animations"] = "РЎР±СЂРѕСЃРёС‚СЊ РЅР° СЃС‚Р°РЅРґР°СЂС‚РЅС‹Рµ Р°РЅРёРјР°С†РёРё",
-			["Reset"] = "РЎР±СЂРѕСЃРёС‚СЊ",
+			["RU Rap"] = "Русский рэп",
+			["Radio not equipped buy & wear the Radio gamepass"] = "Радио не надето — купи и надень геймпасс Radio",
+			["Radio not equipped"] = "Радио не надето",
+			["Rain Count"] = "Сколько штук",
+			["Rain Delay"] = "Задержка перед дождём",
+			["Rain Lifetime"] = "Сколько висят",
+			["Rain Party"] = "Дождь",
+			["Rain Preload Wait"] = "Ожидание загрузки",
+			["Rain Size"] = "Размер",
+			["Rain effect is not loaded."] = "Эффект дождя не загружен.",
+			["Rain started for you. Others need the admin secret."] = "У тебя запущено. Для остальных нужен секрет админа.",
+			["Rain"] = "Капли",
+			["Rainbow Tracers"] = "Радужные трейсеры",
+			["Rainbow"] = "Радуга",
+			["Rainy Night"] = "Дождливая ночь",
+			["Random song each round"] = "Случайный трек каждый раунд",
+			["Random"] = "Случайно",
+			["Rarity"] = "Редкость",
+			["Rate this config"] = "Оцени конфиг",
+			["Rate"] = "Скорость",
+			["Rating saved"] = "Оценка сохранена",
+			["Ray intensity"] = "Сила лучей",
+			["Ray spread"] = "Разброс лучей",
+			["Re-run the loader and make sure your executor is up to date. Still nothing? Open a ticket in our Discord with a screenshot of the F9 console."] = "Перезапусти лоадер и проверь, что экзекутор обновлён. Не помогло? Открой тикет в нашем Discord и приложи скрин консоли F9.",
+			["React"] = "Реакция",
+			["Reaction failed"] = "Реакция не поставлена",
+			["Ready"] = "Готов",
+			["Real weapon"] = "Настоящее оружие",
+			["Real weapons back"] = "Настоящее оружие возвращено",
+			["Realistic Brightness"] = "Реалистичный: яркость",
+			["Realistic Exposure"] = "Реалистичный: экспозиция",
+			["Realistic Haze"] = "Реалистичный: плотность дымки",
+			["Realistic Time"] = "Реалистичный: время суток",
+			["Realistic"] = "Реалистичный",
+			["Recent"] = "Недавние",
+			["Red"] = "Красный",
+			["Reflections"] = "Отражения",
+			["Rejoin Server"] = "Перезайти на сервер",
+			["Rejoin"] = "Перезайти",
+			["Rejoin, hop and server info"] = "Перезаход, смена и инфо сервера",
+			["Rejoining..."] = "Перезаход...",
+			["Remove Particles/Effects"] = "Убрать частицы/эффекты",
+			["Remove Reflections"] = "Убирать отражения",
+			["Remove Skin"] = "Снять скин",
+			["Remove Textures"] = "Убрать текстуры",
+			["Remove all"] = "Снять все",
+			["Removed"] = "Удалено",
+			["Render distance"] = "Дистанция отрисовки",
+			["Repeat"] = "Повтор",
+			["Reply to you"] = "Ответ вам",
+			["Reply"] = "Ответить",
+			["Replying to"] = "Ответ для",
+			["Report sent"] = "Жалоба отправлена",
+			["Report"] = "Пожаловаться",
+			["Reset All Settings"] = "Сбросить все настройки",
+			["Reset To Real"] = "Вернуть настоящее оружие",
+			["Reset UIS Position"] = "Сбросить позицию UIS",
+			["Reset all settings?"] = "Сбросить все настройки?",
+			["Reset appearance"] = "Сбросить внешний вид",
+			["Reset done"] = "Сброс выполнен",
+			["Reset to default animations"] = "Сбросить на стандартные анимации",
+			["Reset"] = "Сбросить",
 			["Resolver"] = "Resolver",
-			["Restore original color"] = "Р’РµСЂРЅСѓС‚СЊ РёСЃС…РѕРґРЅС‹Р№ С†РІРµС‚",
-			["Restore"] = "Р’РµСЂРЅСѓС‚СЊ",
-			["Results"] = "РќР°Р№РґРµРЅРѕ",
-			["Retro"] = "Р РµС‚СЂРѕ",
-			["Retrowave"] = "Р РµС‚СЂРѕРІРµР№РІ",
-			["Return to window"] = "Р’РµСЂРЅСѓС‚СЊ РІ РѕРєРЅРѕ",
-			["Reverb"] = "Р РµРІРµСЂР±",
-			["Ribbon Aura"] = "РђСѓСЂР°: Р›РµРЅС‚С‹",
-			["Ring"] = "РљРѕР»СЊС†Рѕ",
-			["Rings"] = "РљРѕР»СЊС†Р°",
-			["Roblox did not respond to the teleport"] = "Roblox РЅРµ РѕС‚РІРµС‚РёР» РЅР° С‚РµР»РµРїРѕСЂС‚ (СЌРєР·РµРєСѓС‚РѕСЂ РіР»СѓС€РёС‚ РІС‹Р·РѕРІ)",
-			["Roblox replied"] = "РћС‚РІРµС‚ Roblox",
-			["Robot"] = "Р РѕР±РѕС‚",
-			["Rock"] = "Р РѕРє",
-			["Role ESP Style"] = "РЎС‚РёР»СЊ ESP СЂРѕР»РµР№",
-			["Role ESP"] = "ESP СЂРѕР»РµР№",
-			["Role Farm"] = "Р¤Р°СЂРј СЂРѕР»РµР№",
-			["Role Reveal Sound"] = "Р—РІСѓРє РІС‹РґР°С‡Рё СЂРѕР»Рё",
-			["Role Roll Sound"] = "Р—РІСѓРє СЂСѓР»РµС‚РєРё СЂРѕР»РµР№",
-			["Role"] = "Р РѕР»СЊ",
-			["Royal Blue"] = "РљРѕСЂРѕР»РµРІСЃРєРёР№",
-			["Run"] = "Р‘РµРі",
-			["Sakura Aura"] = "РђСѓСЂР°: РЎР°РєСѓСЂР°",
-			["Sandstorm"] = "РџРµСЃС‡Р°РЅР°СЏ Р±СѓСЂСЏ",
-			["Saturation"] = "РќР°СЃС‹С‰РµРЅРЅРѕСЃС‚СЊ",
-			["Save Secret"] = "РЎРѕС…СЂР°РЅРёС‚СЊ СЃРµРєСЂРµС‚",
-			["Save Theme"] = "РЎРѕС…СЂР°РЅРёС‚СЊ С‚РµРјСѓ",
-			["Save current"] = "РЎРѕС…СЂР°РЅРёС‚СЊ С‚РµРєСѓС‰РёРµ",
-			["Saved bundles & emotes. Apply to use, to remove."] = "РЎРѕС…СЂР°РЅС‘РЅРЅС‹Рµ Р±Р°РЅРґР»С‹ Рё СЌРјРѕС†РёРё. Apply вЂ” РїСЂРёРјРµРЅРёС‚СЊ, РєСЂРµСЃС‚РёРє вЂ” СѓРґР°Р»РёС‚СЊ.",
-			["Saved"] = "РР·Р±СЂР°РЅРЅРѕРµ",
-			["Screen Blur"] = "Р Р°Р·РјС‹С‚РёРµ СЌРєСЂР°РЅР°",
-			["Screen Stretch"] = "Р Р°СЃС‚СЏР¶РµРЅРёРµ СЌРєСЂР°РЅР°",
-			["Screen"] = "Р­РєСЂР°РЅ",
-			["Script won't load"] = "РЎРєСЂРёРїС‚ РЅРµ Р·Р°РїСѓСЃРєР°РµС‚СЃСЏ",
-			["Search SoundCloud or paste a link"] = "РџРѕРёСЃРє SoundCloud РёР»Рё СЃСЃС‹Р»РєР°",
-			["Search auras"] = "РџРѕРёСЃРє Р°СѓСЂ",
-			["Search configs  В·  %d"] = "РџРѕРёСЃРє РєРѕРЅС„РёРіРѕРІ  В·  %d",
-			["Search configs or players"] = "РџРѕРёСЃРє РєРѕРЅС„РёРіРѕРІ Рё РёРіСЂРѕРєРѕРІ",
-			["Search player"] = "РџРѕРёСЃРє РёРіСЂРѕРєР°",
-			["Search skins"] = "РџРѕРёСЃРє СЃРєРёРЅР°",
-			["Search"] = "РџРѕРёСЃРє",
-			["Search..."] = "РџРѕРёСЃРє...",
-			["Searching"] = "РџРѕРёСЃРє",
-			["Searching..."] = "РС‰Сѓ СЃРµСЂРІРµСЂ...",
-			["Secret removed from this machine."] = "РЎРµРєСЂРµС‚ СѓРґР°Р»С‘РЅ СЃ СЌС‚РѕРіРѕ СѓСЃС‚СЂРѕР№СЃС‚РІР°.",
-			["Seeds"] = "РЎРµРјРµРЅР°",
-			["Select All"] = "Р’С‹Р±СЂР°С‚СЊ РІСЃС‘",
-			["Select Player"] = "Р’С‹Р±СЂР°С‚СЊ РёРіСЂРѕРєР°",
-			["Select"] = "Р’С‹Р±СЂР°С‚СЊ",
-			["Selected"] = "Р’С‹Р±СЂР°РЅ",
-			["Selected: none"] = "Р’С‹Р±СЂР°РЅ: РЅРёРєС‚Рѕ",
-			["Self Chams"] = "Р§Р°РјСЃС‹ РЅР° СЃРµР±СЏ",
-			["Sell when count >="] = "РџСЂРѕРґР°РІР°С‚СЊ РєРѕРіРґР° РєРѕР»-РІРѕ >=",
-			["Send Broadcast"] = "РћС‚РїСЂР°РІРёС‚СЊ РѕР±СЉСЏРІР»РµРЅРёРµ",
-			["Sent to every Pulse user online. The backend decides who may send."] = "РЈР№РґС‘С‚ РІСЃРµРј Pulse-СЋР·РµСЂР°Рј РѕРЅР»Р°Р№РЅ. РљРѕРјСѓ РјРѕР¶РЅРѕ РѕС‚РїСЂР°РІР»СЏС‚СЊ вЂ” СЂРµС€Р°РµС‚ СЃРµСЂРІРµСЂ.",
-			["Server Hop"] = "РЎРјРµРЅР° СЃРµСЂРІРµСЂР°",
-			["Server Info"] = "РРЅС„Рѕ СЃРµСЂРІРµСЂР°",
-			["Server busy, try again"] = "РЎРµСЂРІРµСЂ Р·Р°РЅСЏС‚, РїРѕРїСЂРѕР±СѓР№ РµС‰С‘ СЂР°Р·",
-			["Server is full"] = "РЎРµСЂРІРµСЂ Р·Р°РїРѕР»РЅРµРЅ",
-			["Server unavailable"] = "РЎРµСЂРІРµСЂ РЅРµРґРѕСЃС‚СѓРїРµРЅ",
-			["Server"] = "РЎРµСЂРІРµСЂ",
-			["Servers"] = "РЎРµСЂРІРµСЂС‹",
-			["Servers: %d"] = "РЎРµСЂРІРµСЂРѕРІ: %d",
-			["Session"] = "РЎРµСЃСЃРёСЏ",
-			["Settings reset"] = "РќР°СЃС‚СЂРѕР№РєРё СЃР±СЂРѕС€РµРЅС‹",
-			["Settings"] = "РќР°СЃС‚СЂРѕР№РєРё",
-			["Shaded"] = "Р’ С‚РµРЅРё",
-			["Shader Packs"] = "РЁРµР№РґРµСЂ-РїР°РєРё",
-			["Shaders"] = "РЁРµР№РґРµСЂС‹",
-			["Shards"] = "РћСЃРєРѕР»РєРё",
-			["Sharp zone"] = "Р—РѕРЅР° СЂРµР·РєРѕСЃС‚Рё",
-			["Sheriff Win Farm"] = "Р¤Р°СЂРј РїРѕР±РµРґ Р·Р° С€РµСЂРёС„Р°",
-			["Sheriff"] = "РЁРµСЂРёС„",
-			["Shoot Murderer on full bag"] = "РЈР±РёС‚СЊ РјР°СЂРґРµСЂР° РїСЂРё РїРѕР»РЅРѕРј РјРµС€РєРµ",
-			["Shooting"] = "РЎС‚СЂРµР»СЊР±Р°",
-			["Shot Murder Button"] = "РљРЅРѕРїРєР° РІС‹СЃС‚СЂРµР»Р° РІ РјР°СЂРґРµСЂР°",
-			["Shot Murder"] = "Р’С‹СЃС‚СЂРµР» РІ РјР°СЂРґРµСЂР°",
-			["Shot Sound"] = "Р—РІСѓРє РІС‹СЃС‚СЂРµР»Р°",
-			["Shot Timing"] = "Р’СЂРµРјСЏ РІС‹СЃС‚СЂРµР»Р°",
-			["Show Animation"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ Р°РЅРёРјР°С†РёСЋ",
-			["Show Aura Ring"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РєСЂСѓРі Р°СѓСЂС‹",
-			["Show FOV Circle"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РєСЂСѓРі FOV",
-			["Show FPS / Ping"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ FPS / РїРёРЅРі",
-			["Show Hero"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РіРµСЂРѕСЏ",
-			["Show Innocent"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РјРёСЂРЅС‹С…",
-			["Show Keybinds"] = "РџРѕРєР°Р·Р°С‚СЊ РєРµР№Р±РёРЅРґС‹",
-			["Show Murderer"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ СѓР±РёР№С†Сѓ",
-			["Show Nickname"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РЅРёРє",
-			["Show Other Shots"] = "Р’С‹СЃС‚СЂРµР»С‹ РґСЂСѓРіРёС…",
-			["Show Ping/Fps UI"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ Ping/FPS",
-			["Show Role Text"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ СЂРѕР»СЊ",
-			["Show Sheriff"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ С€РµСЂРёС„Р°",
-			["Show Studs"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ СЂР°СЃСЃС‚РѕСЏРЅРёРµ",
-			["Show despawn timer"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ С‚Р°Р№РјРµСЂ РёСЃС‡РµР·РЅРѕРІРµРЅРёСЏ",
-			["Show distance"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РґРёСЃС‚Р°РЅС†РёСЋ",
-			["Show more"] = "РџРѕРєР°Р·Р°С‚СЊ РµС‰С‘",
-			["Show mutation"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РјСѓС‚Р°С†РёСЋ",
-			["Show name"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РЅРёРє",
-			["Show price"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ С†РµРЅСѓ",
-			["Show sell value"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ С†РµРЅСѓ РїСЂРѕРґР°Р¶Рё",
-			["Show weight"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ РІРµСЃ",
-			["Shuffle"] = "РџРµСЂРµРјРµС€Р°С‚СЊ",
-			["Side Profile"] = "Р‘РѕРєРѕРј Рє РІСЂР°РіСѓ",
-			["Sidebar density"] = "РџР»РѕС‚РЅРѕСЃС‚СЊ РїР°РЅРµР»Рё",
-			["Sidebar width"] = "РЁРёСЂРёРЅР° РїР°РЅРµР»Рё",
-			["Silence"] = "РўРёС€РёРЅР°",
-			["Silent Aim"] = "РЎР°Р№Р»РµРЅС‚ Р°РёРј",
-			["Silent Aim: executor has no hooks. Use Auto Shoot."] = "РЎР°Р№Р»РµРЅС‚ Р°РёРј: Сѓ СЌРєР·РµРєСѓС‚РѕСЂР° РЅРµС‚ С…СѓРєРѕРІ. Р’РєР»СЋС‡Рё РђРІС‚Рѕ СЃС‚СЂРµР»СЊР±Сѓ.",
-			["Silent Aim: limited mode (V2 only, no Wallbang)"] = "РЎР°Р№Р»РµРЅС‚ Р°РёРј: РѕРіСЂР°РЅРёС‡РµРЅРЅС‹Р№ СЂРµР¶РёРј (С‚РѕР»СЊРєРѕ V2, Р±РµР· В«РЎРєРІРѕР·СЊ СЃС‚РµРЅС‹В»)",
-			["Silent Fog"] = "РўРёС…РёР№ С‚СѓРјР°РЅ",
-			["Silent aim, aimbot and gun tools"] = "РЎР°Р№Р»РµРЅС‚ Р°РёРј, Р°РёРјР±РѕС‚ Рё РїРёСЃС‚РѕР»РµС‚",
-			["Simple Players"] = "РџСЂРѕСЃС‚С‹Рµ РёРіСЂРѕРєРё",
-			["Size"] = "Р Р°Р·РјРµСЂ",
-			["Skeleton Brightness"] = "РЇСЂРєРѕСЃС‚СЊ СЃРєРµР»РµС‚Р°",
-			["Skeleton Color"] = "Р¦РІРµС‚ СЃРєРµР»РµС‚Р°",
-			["Skeleton ESP"] = "РЎРєРµР»РµС‚",
-			["Skeleton Own Color"] = "РЎРІРѕР№ С†РІРµС‚ СЃРєРµР»РµС‚Р°",
-			["Skeleton Saturation"] = "РќР°СЃС‹С‰РµРЅРЅРѕСЃС‚СЊ СЃРєРµР»РµС‚Р°",
-			["Skies"] = "РќРµР±Рѕ",
-			["Skin Catalog"] = "РљР°С‚Р°Р»РѕРі СЃРєРёРЅРѕРІ",
-			["Skin equipped"] = "РЎРєРёРЅ РЅР°РґРµС‚",
-			["Skin on"] = "РЎРєРёРЅ РЅР°РґРµС‚",
-			["Skin removed"] = "РЎРєРёРЅ СЃРЅСЏС‚",
-			["Skin"] = "РЎРєРёРЅ",
-			["Skins & effects"] = "РЎРєРёРЅС‹ Рё СЌС„С„РµРєС‚С‹",
-			["Skins"] = "РЎРєРёРЅС‹",
-			["Skulls"] = "Р§РµСЂРµРїР°",
-			["Sky details"] = "Р”РµС‚Р°Р»Рё РЅРµР±Р°",
-			["Sky"] = "Р’ РЅРµР±Рѕ",
-			["Skybox"] = "РЎРєР°Р№Р±РѕРєСЃ",
-			["Slider Fill"] = "Р—Р°Р»РёРІРєР° СЃР»Р°Р№РґРµСЂР°",
-			["Smart Pause"] = "РЈРјРЅР°СЏ РїР°СѓР·Р°",
-			["Smoke"] = "Р”С‹Рј",
-			["Snow"] = "РЎРЅРµРі",
-			["Soft shadows"] = "РњСЏРіРєРёРµ С‚РµРЅРё",
-			["Softness"] = "РњСЏРіРєРѕСЃС‚СЊ",
-			["Something else"] = "Р”СЂСѓРіРѕРµ",
-			["Sound ID + name, then tap  +"] = "ID Р·РІСѓРєР° + РЅР°Р·РІР°РЅРёРµ, РїРѕС‚РѕРј Р¶РјРё  +",
-			["Sound ID or link"] = "ID РёР»Рё СЃСЃС‹Р»РєР° РЅР° Р·РІСѓРє",
-			["Sound Volume"] = "Р“СЂРѕРјРєРѕСЃС‚СЊ Р·РІСѓРєРѕРІ",
-			["Sound volume"] = "Р“СЂРѕРјРєРѕСЃС‚СЊ Р·РІСѓРєРѕРІ",
-			["SoundCloud is turned off"] = "SoundCloud РІСЂРµРјРµРЅРЅРѕ РІС‹РєР»СЋС‡РµРЅ",
-			["SoundCloud key not found - their site layout changed."] = "РљР»СЋС‡ SoundCloud РЅРµ РЅР°Р№РґРµРЅ вЂ” Сѓ РЅРёС… РїРѕРјРµРЅСЏР»Р°СЃСЊ РІС‘СЂСЃС‚РєР°.",
-			["SoundCloud: getting the key..."] = "SoundCloud: РїРѕР»СѓС‡Р°СЋ РєР»СЋС‡...",
-			["SoundCloud: resolving the track..."] = "SoundCloud: РёС‰Сѓ С‚СЂРµРє...",
-			["Sounds"] = "Р—РІСѓРєРё",
-			["Spectating"] = "РќР°Р±Р»СЋРґР°СЋ",
-			["Speed & Jump"] = "РЎРєРѕСЂРѕСЃС‚СЊ Рё РїСЂС‹Р¶РѕРє",
-			["Speed (delay, 0 = max)"] = "РЎРєРѕСЂРѕСЃС‚СЊ (Р·Р°РґРµСЂР¶РєР°, 0 = РјР°РєСЃ)",
-			["Speed Glitch"] = "РЎРїРёРґ РіР»РёС‚С‡",
-			["Speed Hack"] = "РЈСЃРєРѕСЂРµРЅРёРµ",
-			["Speed Method"] = "РЎРїРѕСЃРѕР± СЃРєРѕСЂРѕСЃС‚Рё",
-			["Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ",
-			["Spin + Float"] = "Р’СЂР°С‰РµРЅРёРµ + РїР°СЂРµРЅРёРµ",
+			["Restore original color"] = "Вернуть исходный цвет",
+			["Restore"] = "Вернуть",
+			["Results"] = "Найдено",
+			["Retro"] = "Ретро",
+			["Retrowave"] = "Ретровейв",
+			["Return to window"] = "Вернуть в окно",
+			["Reverb"] = "Реверб",
+			["Ribbon Aura"] = "Аура: Ленты",
+			["Ring"] = "Кольцо",
+			["Rings"] = "Кольца",
+			["Roblox did not respond to the teleport"] = "Roblox не ответил на телепорт (экзекутор глушит вызов)",
+			["Roblox replied"] = "Ответ Roblox",
+			["Robot"] = "Робот",
+			["Rock"] = "Рок",
+			["Role ESP Style"] = "Стиль ESP ролей",
+			["Role ESP"] = "ESP ролей",
+			["Role Farm"] = "Фарм ролей",
+			["Role Reveal Sound"] = "Звук выдачи роли",
+			["Role Roll Sound"] = "Звук рулетки ролей",
+			["Role"] = "Роль",
+			["Royal Blue"] = "Королевский",
+			["Run"] = "Бег",
+			["Sakura Aura"] = "Аура: Сакура",
+			["Sandstorm"] = "Песчаная буря",
+			["Saturation"] = "Насыщенность",
+			["Save Secret"] = "Сохранить секрет",
+			["Save Theme"] = "Сохранить тему",
+			["Save current"] = "Сохранить текущие",
+			["Saved bundles & emotes. Apply to use, to remove."] = "Сохранённые бандлы и эмоции. Apply — применить, крестик — удалить.",
+			["Saved"] = "Избранное",
+			["Screen Blur"] = "Размытие экрана",
+			["Screen Stretch"] = "Растяжение экрана",
+			["Screen"] = "Экран",
+			["Script won't load"] = "Скрипт не запускается",
+			["Search SoundCloud or paste a link"] = "Поиск SoundCloud или ссылка",
+			["Search auras"] = "Поиск аур",
+			["Search configs  ·  %d"] = "Поиск конфигов  ·  %d",
+			["Search configs or players"] = "Поиск конфигов и игроков",
+			["Search player"] = "Поиск игрока",
+			["Search skins"] = "Поиск скина",
+			["Search"] = "Поиск",
+			["Search..."] = "Поиск...",
+			["Searching"] = "Поиск",
+			["Searching..."] = "Ищу сервер...",
+			["Secret removed from this machine."] = "Секрет удалён с этого устройства.",
+			["Seeds"] = "Семена",
+			["Select All"] = "Выбрать всё",
+			["Select Player"] = "Выбрать игрока",
+			["Select"] = "Выбрать",
+			["Selected"] = "Выбран",
+			["Selected: none"] = "Выбран: никто",
+			["Self Chams"] = "Чамсы на себя",
+			["Sell when count >="] = "Продавать когда кол-во >=",
+			["Send Broadcast"] = "Отправить объявление",
+			["Sent to every Pulse user online. The backend decides who may send."] = "Уйдёт всем Pulse-юзерам онлайн. Кому можно отправлять — решает сервер.",
+			["Server Hop"] = "Смена сервера",
+			["Server Info"] = "Инфо сервера",
+			["Server busy, try again"] = "Сервер занят, попробуй ещё раз",
+			["Server is full"] = "Сервер заполнен",
+			["Server unavailable"] = "Сервер недоступен",
+			["Server"] = "Сервер",
+			["Servers"] = "Серверы",
+			["Servers: %d"] = "Серверов: %d",
+			["Session"] = "Сессия",
+			["Settings reset"] = "Настройки сброшены",
+			["Settings"] = "Настройки",
+			["Shaded"] = "В тени",
+			["Shader Packs"] = "Шейдер-паки",
+			["Shaders"] = "Шейдеры",
+			["Shards"] = "Осколки",
+			["Sharp zone"] = "Зона резкости",
+			["Sheriff Win Farm"] = "Фарм побед за шерифа",
+			["Sheriff"] = "Шериф",
+			["Shoot Murderer on full bag"] = "Убить мардера при полном мешке",
+			["Shooting"] = "Стрельба",
+			["Shot Murder Button"] = "Кнопка выстрела в мардера",
+			["Shot Murder"] = "Выстрел в мардера",
+			["Shot Sound"] = "Звук выстрела",
+			["Shot Timing"] = "Время выстрела",
+			["Show Animation"] = "Показывать анимацию",
+			["Show Aura Ring"] = "Показывать круг ауры",
+			["Show FOV Circle"] = "Показывать круг FOV",
+			["Show FPS / Ping"] = "Показывать FPS / пинг",
+			["Show Hero"] = "Показывать героя",
+			["Show Innocent"] = "Показывать мирных",
+			["Show Keybinds"] = "Показать кейбинды",
+			["Show Murderer"] = "Показывать убийцу",
+			["Show Nickname"] = "Показывать ник",
+			["Show Other Shots"] = "Выстрелы других",
+			["Show Ping/Fps UI"] = "Показывать Ping/FPS",
+			["Show Role Text"] = "Показывать роль",
+			["Show Sheriff"] = "Показывать шерифа",
+			["Show Studs"] = "Показывать расстояние",
+			["Show despawn timer"] = "Показывать таймер исчезновения",
+			["Show distance"] = "Показывать дистанцию",
+			["Show more"] = "Показать ещё",
+			["Show mutation"] = "Показывать мутацию",
+			["Show name"] = "Показывать ник",
+			["Show price"] = "Показывать цену",
+			["Show sell value"] = "Показывать цену продажи",
+			["Show weight"] = "Показывать вес",
+			["Shuffle"] = "Перемешать",
+			["Side Profile"] = "Боком к врагу",
+			["Sidebar density"] = "Высота строк",
+			["Comfortable"] = "Обычная",
+			["Compact"] = "Малая",
+			["Sidebar width"] = "Ширина панели",
+			["Silence"] = "Тишина",
+			["Silent Aim"] = "Сайлент аим",
+			["Silent Aim: executor has no hooks. Use Auto Shoot."] = "Сайлент аим: у экзекутора нет хуков. Включи Авто стрельбу.",
+			["Silent Aim: limited mode (V2 only, no Wallbang)"] = "Сайлент аим: ограниченный режим (только V2, без «Сквозь стены»)",
+			["Silent Fog"] = "Тихий туман",
+			["Silent aim, aimbot and gun tools"] = "Сайлент аим, аимбот и пистолет",
+			["Simple Players"] = "Простые игроки",
+			["Size"] = "Размер",
+			["Skeleton Brightness"] = "Яркость скелета",
+			["Skeleton Color"] = "Цвет скелета",
+			["Skeleton ESP"] = "Скелет",
+			["Skeleton Own Color"] = "Свой цвет скелета",
+			["Skeleton Saturation"] = "Насыщенность скелета",
+			["Skies"] = "Небо",
+			["Skin Catalog"] = "Каталог скинов",
+			["Skin equipped"] = "Скин надет",
+			["Skin on"] = "Скин надет",
+			["Skin removed"] = "Скин снят",
+			["Skin"] = "Скин",
+			["Skins & effects"] = "Скины и эффекты",
+			["Skins"] = "Скины",
+			["Skulls"] = "Черепа",
+			["Sky details"] = "Детали неба",
+			["Sky"] = "В небо",
+			["Skybox"] = "Скайбокс",
+			["Slider Fill"] = "Заливка слайдера",
+			["Smart Pause"] = "Умная пауза",
+			["Smoke"] = "Дым",
+			["Snow"] = "Снег",
+			["Soft shadows"] = "Мягкие тени",
+			["Softness"] = "Мягкость",
+			["Something else"] = "Другое",
+			["Sound ID + name, then tap  +"] = "ID звука + название, потом жми  +",
+			["Sound ID or link"] = "ID или ссылка на звук",
+			["Sound Volume"] = "Громкость звуков",
+			["Sound volume"] = "Громкость звуков",
+			["SoundCloud is turned off"] = "SoundCloud временно выключен",
+			["SoundCloud key not found - their site layout changed."] = "Ключ SoundCloud не найден — у них поменялась вёрстка.",
+			["SoundCloud: getting the key..."] = "SoundCloud: получаю ключ...",
+			["SoundCloud: resolving the track..."] = "SoundCloud: ищу трек...",
+			["Sounds"] = "Звуки",
+			["Spectating"] = "Наблюдаю",
+			["Speed & Jump"] = "Скорость и прыжок",
+			["Speed (delay, 0 = max)"] = "Скорость (задержка, 0 = макс)",
+			["Speed Glitch"] = "Спид глитч",
+			["Speed Hack"] = "Ускорение",
+			["Speed Method"] = "Способ скорости",
+			["Speed"] = "Скорость",
+			["Spin + Float"] = "Вращение + парение",
 			["Spin Key"] = "Spin",
-			["Spin Mode"] = "Р РµР¶РёРј РєСЂСѓС‚РёР»РєРё",
-			["Spin Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ РєСЂСѓС‚РёР»РєРё",
-			["Spin"] = "Р’СЂР°С‰РµРЅРёРµ",
-			["Spoof Move Direction"] = "РџРѕРґРјРµРЅР° РЅР°РїСЂР°РІР»РµРЅРёСЏ",
-			["Spoof Strength"] = "РЎРёР»Р° РїРѕРґРјРµРЅС‹",
-			["Spoof Velocity"] = "РџРѕРґРјРµРЅР° СЃРєРѕСЂРѕСЃС‚Рё",
-			["Star Aura"] = "РђСѓСЂР°: Р—РІРµР·РґР°",
-			["Star count"] = "РљРѕР»РёС‡РµСЃС‚РІРѕ Р·РІС‘Р·Рґ",
-			["Stardust"] = "Р—РІС‘Р·РґРЅР°СЏ РїС‹Р»СЊ",
-			["Starlight Aura"] = "РђСѓСЂР°: Р—РІС‘Р·РґРЅС‹Р№ СЃРІРµС‚",
-			["Stars"] = "Р—РІС‘Р·РґС‹",
-			["Start Rain Party"] = "Р—Р°РїСѓСЃС‚РёС‚СЊ РґРѕР¶РґСЊ",
-			["Static (max offset)"] = "РЎС‚Р°С‚РёРєР° (РјР°РєСЃ. СЃРјРµС‰РµРЅРёРµ)",
-			["Stats"] = "РЎС‚Р°С‚РёСЃС‚РёРєР°",
-			["Status"] = "РЎС‚Р°С‚СѓСЃ",
-			["Stop Animations (others)"] = "РЎС‚РѕРїРёС‚СЊ Р°РЅРёРјР°С†РёРё (РґСЂСѓРіРёС…)",
-			["Stop For Everyone"] = "РћСЃС‚Р°РЅРѕРІРёС‚СЊ Сѓ РІСЃРµС…",
-			["Stop Rain"] = "РћСЃС‚Р°РЅРѕРІРёС‚СЊ РґРѕР¶РґСЊ",
-			["Stop emote"] = "РћСЃС‚Р°РЅРѕРІРёС‚СЊ СЌРјРѕС†РёСЋ",
-			["Stopped"] = "РћСЃС‚Р°РЅРѕРІР»РµРЅРѕ",
-			["Stopped."] = "РћСЃС‚Р°РЅРѕРІР»РµРЅРѕ.",
-			["Stopped: "] = "РћСЃС‚Р°РЅРѕРІР»РµРЅРѕ: ",
-			["Strength"] = "РЎРёР»Р°",
-			["Studio Brightness"] = "РЎС‚СѓРґРёСЏ: СЏСЂРєРѕСЃС‚СЊ",
-			["Studio Haze"] = "РЎС‚СѓРґРёСЏ: РїР»РѕС‚РЅРѕСЃС‚СЊ РґС‹РјРєРё",
-			["Studio Hour"] = "РЎС‚СѓРґРёСЏ: РІСЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Studio Light"] = "РЎС‚СѓРґРёСЏ: СЃРІРµС‚",
-			["Studio Mist"] = "РЎС‚СѓРґРёСЏ: РґС‹РјРєР°",
-			["Studio Time"] = "РЎС‚СѓРґРёСЏ: РІСЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Style"] = "РЎС‚РёР»СЊ",
-			["Summer"] = "Р›РµС‚Рѕ",
-			["Sun & moon"] = "РЎРѕР»РЅС†Рµ Рё Р»СѓРЅР°",
-			["Sun Rays"] = "Р›СѓС‡Рё СЃРѕР»РЅС†Р°",
-			["Sun angle"] = "РЈРіРѕР» СЃРѕР»РЅС†Р°",
-			["Sun glare"] = "Р‘Р»РёРє СЃРѕР»РЅС†Р°",
-			["Sun rays"] = "РЎРѕР»РЅРµС‡РЅС‹Рµ Р»СѓС‡Рё",
-			["Sun size"] = "Р Р°Р·РјРµСЂ СЃРѕР»РЅС†Р°",
-			["Sunlit"] = "РќР° СЃРІРµС‚Сѓ",
-			["Sunrise"] = "Р Р°СЃСЃРІРµС‚",
-			["Sunset"] = "Р—Р°РєР°С‚",
-			["Sure?"] = "РўРѕС‡РЅРѕ?",
-			["Surviving"] = "Р’С‹Р¶РёРІР°РЅРёРµ",
-			["Sway"] = "РџРѕРєР°С‡РёРІР°РЅРёРµ",
-			["Swim"] = "РџР»Р°РІР°РЅРёРµ",
-			["System"] = "РЎРёСЃС‚РµРјР°",
-			["TP Player"] = "РўРџ Рє РёРіСЂРѕРєСѓ",
-			["TP Role"] = "РўРџ Рє СЂРѕР»Рё",
-			["Tags"] = "РўРµРіРё",
-			["Tail Color"] = "Р¦РІРµС‚ С…РІРѕСЃС‚Р°",
-			["Talk with other Pulse users"] = "РћР±С‰РµРЅРёРµ СЃ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏРјРё Pulse",
-			["Talk"] = "РџРѕРіРѕРІРѕСЂРёС‚СЊ",
-			["Tantrum"] = "РСЃС‚РµСЂРёРєР°",
-			["Tap a link to copy it"] = "РќР°Р¶РјРё РЅР° СЃСЃС‹Р»РєСѓ, С‡С‚РѕР±С‹ СЃРєРѕРїРёСЂРѕРІР°С‚СЊ",
-			["Tap a player to fling them"] = "РќР°Р¶РјРё РЅР° РёРіСЂРѕРєР° С‡С‚РѕР±С‹ РµРіРѕ С„Р»РёРЅРіР°РЅСѓС‚СЊ",
-			["Targets"] = "Р¦РµР»Рё",
-			["Teleport Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ С‚РµР»РµРїРѕСЂС‚Р°",
-			["Teleport failed"] = "РўРµР»РµРїРѕСЂС‚ РЅРµ СѓРґР°Р»СЃСЏ",
-			["Teleport failed: %s"] = "РўРµР»РµРїРѕСЂС‚ РЅРµ СѓРґР°Р»СЃСЏ: %s",
-			["Teleport to Player"] = "РўРµР»РµРїРѕСЂС‚ Рє РёРіСЂРѕРєСѓ",
-			["Teleport to garden (collect range)"] = "РўРµР»РµРїРѕСЂС‚ РІ СЃР°Рґ (СЂР°РґРёСѓСЃ СЃР±РѕСЂР°)",
-			["Teleport"] = "РўРµР»РµРїРѕСЂС‚",
-			["Teleporting"] = "РўРµР»РµРїРѕСЂС‚",
-			["Tell me what's wrong and I'll point you the right way."] = "Р Р°СЃСЃРєР°Р·С‹РІР°Р№, С‡С‚Рѕ СЃР»СѓС‡РёР»РѕСЃСЊ, РїРѕРґСЃРєР°Р¶Сѓ, РєСѓРґР° РёРґС‚Рё.",
-			["Test Rain (me only)"] = "РџСЂРѕРІРµСЂРёС‚СЊ РґРѕР¶РґСЊ (С‚РѕР»СЊРєРѕ СЃРµР±Рµ)",
-			["Text size"] = "Р Р°Р·РјРµСЂ С‚РµРєСЃС‚Р°",
-			["Text"] = "РўРµРєСЃС‚",
-			["That's the big stuff! Small fixes and every next update land in our Discord first. Problem?"] = "Р­С‚Рѕ РіР»Р°РІРЅРѕРµ! РњРµР»РєРёРµ С„РёРєСЃС‹ Рё РєР°Р¶РґРѕРµ СЃР»РµРґСѓСЋС‰РµРµ РѕР±РЅРѕРІР»РµРЅРёРµ РїРµСЂРІС‹РјРё РїРѕСЏРІР»СЏСЋС‚СЃСЏ РІ РЅР°С€РµРј Discord. РџСЂРѕР±Р»РµРјС‹?",
-			["The new Nova menu: themes, glass, sizes, keybind list and floating cards. Pulse Chat with replies and reactions, Pulse Users to jump into other Pulse players' servers, Config Hub to share configs, owner and admin tags, map vote boost, a music player, game sounds and victory music."] = "РќРѕРІРѕРµ РјРµРЅСЋ Nova: С‚РµРјС‹, СЃС‚РµРєР»Рѕ, СЂР°Р·РјРµСЂС‹, СЃРїРёСЃРѕРє Р±РёРЅРґРѕРІ Рё РїР»Р°РІР°СЋС‰РёРµ РєР°СЂС‚РѕС‡РєРё. Pulse Chat СЃ РѕС‚РІРµС‚Р°РјРё Рё СЂРµР°РєС†РёСЏРјРё, Pulse Users, С‡С‚РѕР±С‹ Р·Р°С…РѕРґРёС‚СЊ РЅР° СЃРµСЂРІРµСЂС‹ Рє РґСЂСѓРіРёРј Pulse СЋР·РµСЂР°Рј, Config Hub РґР»СЏ РѕР±РјРµРЅР° РєРѕРЅС„РёРіР°РјРё, РјРµС‚РєРё РІР»Р°РґРµР»СЊС†Р° Рё Р°РґРјРёРЅР°, Р±СѓСЃС‚ РіРѕР»РѕСЃРѕРІР°РЅРёСЏ Р·Р° РєР°СЂС‚Сѓ, РјСѓР·С‹РєР°Р»СЊРЅС‹Р№ РїР»РµРµСЂ, Р·РІСѓРєРё РёРіСЂС‹ Рё РїРѕР±РµРґРЅР°СЏ РјСѓР·С‹РєР°.",
-			["Theme Creator"] = "РљРѕРЅСЃС‚СЂСѓРєС‚РѕСЂ С‚РµРј",
-			["Theme"] = "РўРµРјР°",
-			["This config is already published"] = "Р­С‚РѕС‚ РєРѕРЅС„РёРі СѓР¶Рµ РѕРїСѓР±Р»РёРєРѕРІР°РЅ",
-			["This function is not finished yet."] = "Р­С‚Р° С„СѓРЅРєС†РёСЏ РµС‰С‘ РЅРµ РґРѕРґРµР»Р°РЅР°.",
-			["This is a WAV. Roblox wants mp3 or ogg."] = "Р­С‚Рѕ WAV. Roblox РїСЂРёРЅРёРјР°РµС‚ mp3 РёР»Рё ogg.",
-			["This is a web page, not a file. Use the direct file link."] = "Р­С‚Рѕ РІРµР±-СЃС‚СЂР°РЅРёС†Р°, Р° РЅРµ С„Р°Р№Р». РќСѓР¶РЅР° РїСЂСЏРјР°СЏ СЃСЃС‹Р»РєР° РЅР° С„Р°Р№Р».",
-			["Throw Knife"] = "Р‘СЂРѕСЃРёС‚СЊ РЅРѕР¶",
-			["Time of day"] = "Р’СЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Tint"] = "РћС‚С‚РµРЅРѕРє",
-			["Title"] = "РќР°Р·РІР°РЅРёРµ",
-			["Title: 3-32 characters"] = "РќР°Р·РІР°РЅРёРµ: 3-32 СЃРёРјРІРѕР»Р°",
-			["Today"] = "РЎРµРіРѕРґРЅСЏ",
-			["Toggle Menu"] = "РћС‚РєСЂС‹С‚СЊ/Р·Р°РєСЂС‹С‚СЊ РјРµРЅСЋ",
-			["Toggle OFF"] = "РўСѓРјР±Р»РµСЂ Р’Р«РљР›",
-			["Toggle ON"] = "РўСѓРјР±Р»РµСЂ Р’РљР›",
-			["Toggle it off and on again and check its settings. Still broken? Send a short video in our Discord and we'll fix it fast."] = "Р’С‹РєР»СЋС‡Рё Рё РІРєР»СЋС‡Рё РµС‘ Р·Р°РЅРѕРІРѕ Рё РїСЂРѕРІРµСЂСЊ РЅР°СЃС‚СЂРѕР№РєРё. Р’СЃС‘ РµС‰С‘ СЃР»РѕРјР°РЅРѕ? РЎРєРёРЅСЊ РєРѕСЂРѕС‚РєРѕРµ РІРёРґРµРѕ РІ РЅР°С€ Discord, РїРѕС‡РёРЅРёРј Р±С‹СЃС‚СЂРѕ.",
-			["Tone mapping"] = "РўРѕРЅРјР°РїРїРёРЅРі",
-			["Too fast"] = "РЎР»РёС€РєРѕРј С‡Р°СЃС‚Рѕ",
-			["Too many requests"] = "РЎР»РёС€РєРѕРј РјРЅРѕРіРѕ Р·Р°РїСЂРѕСЃРѕРІ",
-			["Too many requests, try later"] = "РЎР»РёС€РєРѕРј С‡Р°СЃС‚Рѕ, РїРѕРїСЂРѕР±СѓР№ РїРѕР·Р¶Рµ",
-			["Too short - that does not look like the secret."] = "РЎР»РёС€РєРѕРј РєРѕСЂРѕС‚РєРѕ вЂ” РЅРµ РїРѕС…РѕР¶Рµ РЅР° СЃРµРєСЂРµС‚.",
-			["Tool Chams"] = "Р§Р°РјСЃС‹ РЅР° РѕСЂСѓР¶РёРµ",
-			["Tooltips"] = "РџРѕРґСЃРєР°Р·РєРё",
-			["Top Rock"] = "РўРѕРї-СЂРѕРє",
-			["Top"] = "РЎРІРµСЂС…Сѓ",
-			["Topics"] = "РўРµРјС‹",
-			["Torso"] = "РўРµР»Рѕ",
-			["Total"] = "Р’СЃРµРіРѕ",
-			["Touch Fling"] = "РўР°С‡ Р¤Р»РёРЅРі",
-			["Toxic"] = "РўРѕРєСЃРёС‡РЅС‹Р№",
-			["Toy"] = "РРіСЂСѓС€РєР°",
-			["Toys"] = "РРіСЂСѓС€РєРё",
-			["Tp Lobby"] = "Р’ Р»РѕР±Р±Рё",
-			["Tp Map"] = "РќР° РєР°СЂС‚Сѓ",
-			["Tp Murderer"] = "Рљ СѓР±РёР№С†Рµ",
-			["Tp Sheriff"] = "Рљ С€РµСЂРёС„Сѓ",
-			["Tracer Color"] = "Р¦РІРµС‚ С‚СЂРµР№СЃРµСЂР°",
-			["Tracer Duration"] = "Р”Р»РёС‚РµР»СЊРЅРѕСЃС‚СЊ С‚СЂРµР№СЃРµСЂР°",
-			["Tracer Method"] = "РњРµС‚РѕРґ С‚СЂРµР№СЃРµСЂР°",
-			["Tracer Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ С‚СЂРµР№СЃРµСЂР°",
-			["Tracer Style"] = "РЎС‚РёР»СЊ С‚СЂРµР№СЃРµСЂР°",
-			["Tracer Width"] = "РўРѕР»С‰РёРЅР° С‚СЂРµР№СЃРµСЂР°",
-			["Tracers"] = "РўСЂРµР№СЃРµСЂС‹",
-			["Track unavailable"] = "РўСЂРµРє РЅРµРґРѕСЃС‚СѓРїРµРЅ",
-			["Trade Value Counter"] = "РЎС‡С‘С‚С‡РёРє СЃС‚РѕРёРјРѕСЃС‚Рё С‚СЂРµР№РґР°",
-			["Trade"] = "РўСЂРµР№Рґ",
-			["Trail"] = "РЎР»РµРґ",
-			["Trap"] = "РўСЂСЌРї",
-			["Treble"] = "Р’С‹СЃРѕРєРёРµ",
-			["Trending"] = "Р’ С‚СЂРµРЅРґРµ",
-			["Troll Fun"] = "РўСЂРѕР»Р»-С„Р°РЅ",
-			["Troll"] = "РўСЂРѕР»Р»",
-			["Trolly Dances"] = "РўР°РЅС†С‹ РўСЂРѕР»Р»Рё",
-			["Trolly NPC"] = "РўСЂРѕР»Р»Рё РІ Р»РѕР±Р±Рё",
-			["Trolly Volume"] = "Р“СЂРѕРјРєРѕСЃС‚СЊ РўСЂРѕР»Р»Рё",
-			["Try again in a few seconds"] = "РџРѕРїСЂРѕР±СѓР№ С‡РµСЂРµР· РїР°СЂСѓ СЃРµРєСѓРЅРґ",
-			["Try again later"] = "РџРѕРїСЂРѕР±СѓР№ РїРѕР·Р¶Рµ",
-			["Turn off the heavy stuff: Shaders, Texture Pack, Weather and ESP glow. Your FPS will thank you."] = "Р’С‹РєР»СЋС‡Рё С‚СЏР¶С‘Р»РѕРµ: С€РµР№РґРµСЂС‹, Texture Pack, РїРѕРіРѕРґСѓ Рё СЃРІРµС‡РµРЅРёРµ ESP. FPS СЃРєР°Р¶РµС‚ СЃРїР°СЃРёР±Рѕ.",
-			["Twirl"] = "Р’РёС…СЂСЊ",
-			["UI Size"] = "Р Р°Р·РјРµСЂ РјРµРЅСЋ",
-			["UI Theme"] = "РўРµРјР° РјРµРЅСЋ",
-			["UI Transparency"] = "РџСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ РјРµРЅСЋ",
-			["UI scale"] = "РњР°СЃС€С‚Р°Р± РјРµРЅСЋ",
-			["UIS Style"] = "РЎС‚РёР»СЊ UIS",
-			["Ultra Realism"] = "РЈР»СЊС‚СЂР° СЂРµР°Р»РёР·Рј",
-			["Unavailable"] = "РќРµРґРѕСЃС‚СѓРїРµРЅ",
-			["Under Map"] = "РџРѕРґ РєР°СЂС‚РѕР№",
-			["Underground"] = "РџРѕРґ Р·РµРјР»СЋ",
-			["Unequip"] = "РЎРЅСЏС‚СЊ",
-			["Universal (Cam Lock)"] = "РЈРЅРёРІРµСЂСЃР°Р»СЊРЅС‹Р№ (Cam Lock)",
-			["Unknown"] = "РќРµРёР·РІРµСЃС‚РЅРѕ",
-			["Unload hub"] = "Р’С‹РіСЂСѓР·РёС‚СЊ С…Р°Р±",
-			["Unlock All Effects (game menu)"] = "Р’С‹РґР°С‚СЊ РІСЃРµ СЌС„С„РµРєС‚С‹ (РІ РјРµРЅСЋ РёРіСЂС‹)",
-			["Unpin"] = "РћС‚РєСЂРµРїРёС‚СЊ",
-			["Unpinned"] = "РћС‚РєСЂРµРїР»С‘РЅ",
-			["Unrecognised format - not mp3 or ogg."] = "Р¤РѕСЂРјР°С‚ РЅРµ СЂР°СЃРїРѕР·РЅР°РЅ вЂ” СЌС‚Рѕ РЅРµ mp3 Рё РЅРµ ogg.",
-			["Up to 4 tags"] = "РќРµ Р±РѕР»СЊС€Рµ 4 С‚РµРіРѕРІ",
-			["Uploading config..."] = "Р—Р°РіСЂСѓР¶Р°СЋ РєРѕРЅС„РёРі...",
-			["Uploading"] = "Р—Р°РіСЂСѓР·РєР°",
-			["Use Gradient (for target)"] = "Р“СЂР°РґРёРµРЅС‚ (РґР»СЏ С†РµР»Рё)",
-			["Username or user ID"] = "РќРёРє РёР»Рё ID РёРіСЂРѕРєР°",
-			["Users"] = "Р®Р·РµСЂС‹",
-			["Vaporwave"] = "Р’РµР№РїРѕСЂРІРµР№РІ",
-			["Version v0.01"] = "Р’РµСЂСЃРёСЏ v0.01",
-			["Version"] = "Р’РµСЂСЃРёСЏ",
-			["Victory Music"] = "РњСѓР·С‹РєР° РїРѕР±РµРґС‹",
-			["Vignette"] = "Р’РёРЅСЊРµС‚РєР°",
-			["Visible"] = "Р’РёРґРµРЅ",
-			["Visuals"] = "Р’РёР·СѓР°Р»",
-			["Vivid"] = "РЎРѕС‡РЅС‹Р№",
-			["Volume (local)"] = "Р“СЂРѕРјРєРѕСЃС‚СЊ (Р»РѕРєР°Р»СЊРЅРѕ)",
-			["Volume applied to everyone."] = "Р“СЂРѕРјРєРѕСЃС‚СЊ РїСЂРёРјРµРЅРµРЅР° РєРѕ РІСЃРµРј.",
-			["Waiting"] = "РћР¶РёРґР°РЅРёРµ",
-			["Walk Speed Value"] = "РЎРєРѕСЂРѕСЃС‚СЊ С…РѕРґСЊР±С‹",
-			["Walk Speed"] = "РЎРєРѕСЂРѕСЃС‚СЊ С…РѕРґСЊР±С‹",
-			["Walk"] = "РҐРѕРґСЊР±Р°",
-			["Wall Hop"] = "РћС‚СЃРєРѕРє РѕС‚ СЃС‚РµРЅ",
-			["Wallbang"] = "РЎРєРІРѕР·СЊ СЃС‚РµРЅС‹",
-			["Water Vortex (Feet)"] = "Р’РѕРґСЏРЅРѕР№ РІРёС…СЂСЊ (РїРѕРґ РЅРѕРіРё)",
-			["Wave"] = "Р’РѕР»РЅР°",
-			["Weapon Skin Changer with its own Changer page in your inventory and Pulse rarity skins. Avatar skins, free animation bundles, emotes and combos that load without lag. Auras, hats, walk trails, self and tool chams. Everyone with Pulse sees your skins and effects too."] = "РЎРјРµРЅР° СЃРєРёРЅРѕРІ РѕСЂСѓР¶РёСЏ СЃРѕ СЃРІРѕРµР№ СЃС‚СЂР°РЅРёС†РµР№ Changer РІ РёРЅРІРµРЅС‚Р°СЂРµ Рё СЃРєРёРЅР°РјРё СЂРµРґРєРѕСЃС‚Рё Pulse. РЎРєРёРЅС‹ Р°РІР°С‚Р°СЂР°, Р±РµСЃРїР»Р°С‚РЅС‹Рµ Р±Р°РЅРґР»С‹ Р°РЅРёРјР°С†РёР№, СЌРјРѕС†РёРё Рё РєРѕРјР±Рѕ, РєРѕС‚РѕСЂС‹Рµ РіСЂСѓР·СЏС‚СЃСЏ Р±РµР· Р»Р°РіРѕРІ. РђСѓСЂС‹, С€Р»СЏРїС‹, СЃР»РµРґС‹, С‡Р°РјСЃС‹ РЅР° СЃРµР±Рµ Рё РѕСЂСѓР¶РёРё. Р’СЃРµ СЃ Pulse РІРёРґСЏС‚ С‚РІРѕРё СЃРєРёРЅС‹ Рё СЌС„С„РµРєС‚С‹.",
-			["Weapon Skin Changer"] = "РЎРјРµРЅР° СЃРєРёРЅРѕРІ РѕСЂСѓР¶РёСЏ",
-			["Weapon Skins"] = "РЎРєРёРЅС‹ РѕСЂСѓР¶РёСЏ",
-			["Wear"] = "РќР°РґРµС‚СЊ",
-			["Weather"] = "РџРѕРіРѕРґР°",
-			["What's new?"] = "Р§С‚Рѕ РЅРѕРІРѕРіРѕ?",
-			["White"] = "Р‘РµР»С‹Р№",
-			["Who are you?"] = "РўС‹ РєС‚Рѕ?",
-			["Wind Aura"] = "РђСѓСЂР°: Р’РµС‚РµСЂ",
-			["Wind Lines"] = "Р›РёРЅРёРё РІРµС‚СЂР°",
-			["Window (main frame)"] = "РћРєРЅРѕ (РіР»Р°РІРЅС‹Р№ С„СЂРµР№Рј)",
-			["Window opacity"] = "РџСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ РѕРєРЅР°",
-			["Wings & Halos"] = "РљСЂС‹Р»СЊСЏ Рё РЅРёРјР±С‹",
-			["Wings"] = "РљСЂС‹Р»СЊСЏ",
-			["Wins"] = "РџРѕР±РµРґС‹",
-			["Wobble"] = "РљРѕР»РµР±Р°РЅРёРµ",
-			["World"] = "РњРёСЂ",
-			["Worn"] = "РќР°РґРµС‚С‹Рµ",
-			["Wrong language for this chat"] = "РќРµ С‚РѕС‚ СЏР·С‹Рє РґР»СЏ СЌС‚РѕРіРѕ С‡Р°С‚Р°",
-			["X-Ray (see through walls)"] = "X-Ray (СЃРєРІРѕР·СЊ СЃС‚РµРЅС‹)",
-			["X-Ray Strength"] = "РЎРёР»Р° X-Ray",
-			["X-Ray"] = "РЎРєРІРѕР·СЊ СЃС‚РµРЅС‹",
-			["YOU "] = "РўР« ",
-			["Yesterday"] = "Р’С‡РµСЂР°",
-			["You already published this config"] = "РўС‹ СѓР¶Рµ РѕРїСѓР±Р»РёРєРѕРІР°Р» СЌС‚РѕС‚ РєРѕРЅС„РёРі",
-			["You are already on this server"] = "РўС‹ СѓР¶Рµ РЅР° СЌС‚РѕРј СЃРµСЂРІРµСЂРµ",
-			["You are muted"] = "РЈ С‚РµР±СЏ РјСѓС‚",
-			["You can publish up to 3 configs"] = "РњРѕР¶РЅРѕ РѕРїСѓР±Р»РёРєРѕРІР°С‚СЊ РґРѕ 3 РєРѕРЅС„РёРіРѕРІ",
-			["You can't rate your own config"] = "РЎРІРѕР№ РєРѕРЅС„РёРі РѕС†РµРЅРёРІР°С‚СЊ РЅРµР»СЊР·СЏ",
-			["You need the in-game Radio gamepass to play music. Buy it, then EQUIP (wear) the radio."] = "Р”Р»СЏ РјСѓР·С‹РєРё РЅСѓР¶РµРЅ РёРіСЂРѕРІРѕР№ РіРµР№РјРїР°СЃСЃ Radio. РљСѓРїРё РµРіРѕ Рё РќРђР”Р•РќР¬ СЂР°РґРёРѕ.",
-			["Your HWID"] = "РўРІРѕР№ HWID",
-			["Your account is too new"] = "РђРєРєР°СѓРЅС‚ СЃР»РёС€РєРѕРј РЅРѕРІС‹Р№",
-			["Your config"] = "РўРІРѕР№ РєРѕРЅС„РёРі",
-			["Your rating: %d"] = "РўРІРѕСЏ РѕС†РµРЅРєР°: %d",
-			["Your server"] = "РўРІРѕР№ СЃРµСЂРІРµСЂ",
-			["Zombies: Kill All as Zombie"] = "Р—РѕРјР±Рё: СѓР±РёС‚СЊ РІСЃРµС… Р·Р° Р·РѕРјР±Рё",
-			["Zombies: fling gun holders after reset"] = "Р—РѕРјР±Рё: С„Р»РёРЅРі СЃС‚СЂРµР»РєРѕРІ РїРѕСЃР»Рµ СЂРµСЃРµС‚Р°",
-			["Zombies: shoot as Survivor"] = "Р—РѕРјР±Рё: СЃС‚СЂРµР»СЏС‚СЊ Р·Р° РІС‹Р¶РёРІС€РµРіРѕ",
-			["bundles"] = "Р±Р°РЅРґР»С‹",
-			["downloads"] = "СЃРєР°С‡РёРІР°РЅРёР№",
-			["emotes"] = "СЌРјРѕС†РёРё",
-			["favs"] = "РёР·Р±СЂ.",
-			["min"] = "РјРёРЅ",
-			["new pings"] = "РЅРѕРІС‹С… СѓРїРѕРјРёРЅР°РЅРёР№",
-			["none"] = "РЅРёРєС‚Рѕ",
-			["now"] = "СЃРµР№С‡Р°СЃ",
-			["online"] = "РІ СЃРµС‚Рё",
-			["published"] = "РѕРїСѓР±Р»РёРєРѕРІР°РЅ",
-			["selected"] = "РІС‹Р±СЂР°РЅРѕ",
-			["skins"] = "СЃРєРёРЅРѕРІ",
-			["votes"] = "РѕС†РµРЅРѕРє",
-			["Map Vote"] = "Р“РѕР»РѕСЃРѕРІР°РЅРёРµ Р·Р° РєР°СЂС‚Сѓ",
-			["Votes to add"] = "РЎРєРѕР»СЊРєРѕ РіРѕР»РѕСЃРѕРІ",
-			["Dupe Votes"] = "РќР°РґСЋРїР°С‚СЊ РіРѕР»РѕСЃР°",
-			["Stop"] = "РЎС‚РѕРї",
-			["Vote Panel"] = "РџР°РЅРµР»СЊ РіРѕР»РѕСЃРѕРІР°РЅРёСЏ",
-			["Silent Respawn"] = "РўРёС…РёР№ СЂРµСЃРїР°РІРЅ",
-			["Waiting for vote"] = "Р–РґС‘Рј РіРѕР»РѕСЃРѕРІР°РЅРёРµ",
-			["Voting"] = "Р“РѕР»РѕСЃРѕРІР°РЅРёРµ",
-			["Pick a map"] = "Р’С‹Р±РµСЂРё РєР°СЂС‚Сѓ",
-			["Respawning"] = "Р РµСЃРїР°РІРЅ",
-			["Voting ended"] = "Р“РѕР»РѕСЃРѕРІР°РЅРёРµ Р·Р°РєРѕРЅС‡РёР»РѕСЃСЊ",
-			["Vote not counted"] = "Р“РѕР»РѕСЃ РЅРµ Р·Р°СЃС‡РёС‚Р°РЅ",
-			["Done"] = "Р“РѕС‚РѕРІРѕ",
-			["No character"] = "РќРµС‚ РїРµСЂСЃРѕРЅР°Р¶Р°",
-			["Auto Dupe"] = "РђРІС‚Рѕ РґСЋРї",
-			["Other maps"] = "РћСЃС‚Р°Р»СЊРЅС‹Рµ РєР°СЂС‚С‹",
-			["Don't dupe"] = "РќРµ РґСЋРїР°С‚СЊ",
-			["Dupe most voted"] = "Р”СЋРїР°С‚СЊ Р»РёРґРµСЂР°",
-			["Dupe first map"] = "Р”СЋРїР°С‚СЊ РїРµСЂРІСѓСЋ",
-			["Reset Priority"] = "РЎР±СЂРѕСЃРёС‚СЊ РїСЂРёРѕСЂРёС‚РµС‚",
-			["Map Priority"] = "РџСЂРёРѕСЂРёС‚РµС‚ РєР°СЂС‚",
-			["Farm Priority"] = "РџСЂРёРѕСЂРёС‚РµС‚ РїРѕРґ С„Р°СЂРј",
-			["Explore Maps"] = "РР·СѓС‡Р°С‚СЊ РєР°СЂС‚С‹",
-			["Show Round Timer"] = "РџРѕРєР°Р·С‹РІР°С‚СЊ С‚Р°Р№РјРµСЂ СЂР°СѓРЅРґР°",
-			["Webhook"] = "Р’РµР±С…СѓРє",
-			["Webhook URL"] = "РЎСЃС‹Р»РєР° РІРµР±С…СѓРєР°",
-			["Send Farm Stats"] = "РћС‚РїСЂР°РІР»СЏС‚СЊ СЃС‚Р°С‚РёСЃС‚РёРєСѓ",
-			["Every"] = "РљР°Р¶РґС‹Рµ",
-			["Disconnect Alert"] = "РЎРѕРѕР±С‰Р°С‚СЊ Рѕ РєРёРєРµ",
-			["Send Test"] = "РћС‚РїСЂР°РІРёС‚СЊ С‚РµСЃС‚",
-			["Sent"] = "РћС‚РїСЂР°РІР»РµРЅРѕ",
-			["Invalid webhook URL"] = "РќРµРІРµСЂРЅР°СЏ СЃСЃС‹Р»РєР° РІРµР±С…СѓРєР°",
-			["Send failed"] = "РќРµ СѓРґР°Р»РѕСЃСЊ РѕС‚РїСЂР°РІРёС‚СЊ",
-			["Kill Effects"] = "Р­С„С„РµРєС‚С‹ СѓР±РёР№СЃС‚РІ",
-			["Knife Kill"] = "РЈР±РёР№СЃС‚РІРѕ РЅРѕР¶РѕРј",
-			["Gun Kill"] = "РЈР±РёР№СЃС‚РІРѕ РёР· РїРёСЃС‚РѕР»РµС‚Р°",
-			["Only My Kills"] = "РўРѕР»СЊРєРѕ РјРѕРё СѓР±РёР№СЃС‚РІР°",
-			["Kill Sounds"] = "Р—РІСѓРєРё СѓР±РёР№СЃС‚РІ",
-			["Kill Volume"] = "Р“СЂРѕРјРєРѕСЃС‚СЊ",
-			["Preview Knife Kill"] = "РџРѕРєР°Р·Р°С‚СЊ СЌС„С„РµРєС‚ РЅРѕР¶Р°",
-			["Preview Gun Kill"] = "РџРѕРєР°Р·Р°С‚СЊ СЌС„С„РµРєС‚ РїРёСЃС‚РѕР»РµС‚Р°",
-			["Show All Effects"] = "РџРѕРєР°Р·Р°С‚СЊ РІСЃРµ СЌС„С„РµРєС‚С‹",
-			["Stop Showing"] = "РћСЃС‚Р°РЅРѕРІРёС‚СЊ РїРѕРєР°Р·",
-			["Slash"] = "Р Р°Р·СЂРµР·",
-			["Blood"] = "РљСЂРѕРІСЊ",
-			["Soul"] = "Р”СѓС€Р°",
-			["Shatter"] = "РћСЃРєРѕР»РєРё",
-			["Void"] = "Р‘РµР·РґРЅР°",
-			["Sever"] = "Р Р°СЃСЃРµС‡РµРЅРёРµ",
-			["Reaper"] = "Р–РЅРµС†",
-			["Impale"] = "РЁРёРїС‹",
-			["Inferno"] = "РџРµРєР»Рѕ",
-			["Shadow"] = "РўРµРЅСЊ",
-			["Vampire"] = "Р’Р°РјРїРёСЂ",
-			["Thunder"] = "Р“СЂРѕРј",
-			["Orbital"] = "РћСЂР±РёС‚Р°Р»СЊРЅС‹Р№ СѓРґР°СЂ",
-			["Midas"] = "РњРёРґР°СЃ",
-			["Hologram"] = "Р“РѕР»РѕРіСЂР°РјРјР°",
-			["BlastOff"] = "РЈР»С‘С‚",
-			["Blast Off"] = "РЈР»С‘С‚",
-			["Impact"] = "РћС‚Р±СЂРѕСЃ",
-			["Dragon"] = "Р”СЂР°РєРѕРЅ",
-			["ShadowClones"] = "РўРµРЅРµРІС‹Рµ РєР»РѕРЅС‹",
-			["Shadow Clones"] = "РўРµРЅРµРІС‹Рµ РєР»РѕРЅС‹",
-			["Judgment"] = "РќРµР±РµСЃРЅС‹Р№ СЃСѓРґ",
-			["Hellfire"] = "РђРґСЃРєРѕРµ РїР»Р°РјСЏ",
-			["BlackFlash"] = "Р§С‘СЂРЅР°СЏ РІСЃРїС‹С€РєР°",
-			["Black Flash"] = "Р§С‘СЂРЅР°СЏ РІСЃРїС‹С€РєР°",
-			["PhantomBlades"] = "РџСЂРёР·СЂР°С‡РЅС‹Рµ РєР»РёРЅРєРё",
-			["Phantom Blades"] = "РџСЂРёР·СЂР°С‡РЅС‹Рµ РєР»РёРЅРєРё",
-			["CrystalPrison"] = "РљСЂРёСЃС‚Р°Р»СЊРЅР°СЏ С‚СЋСЂСЊРјР°",
-			["Crystal Prison"] = "РљСЂРёСЃС‚Р°Р»СЊРЅР°СЏ С‚СЋСЂСЊРјР°",
-			["BloodRitual"] = "РљСЂРѕРІР°РІС‹Р№ СЂРёС‚СѓР°Р»",
-			["Blood Ritual"] = "РљСЂРѕРІР°РІС‹Р№ СЂРёС‚СѓР°Р»",
-			["Chains"] = "Р¦РµРїРё",
-			["DemonHand"] = "Р СѓРєР° РґРµРјРѕРЅР°",
-			["Demon Hand"] = "Р СѓРєР° РґРµРјРѕРЅР°",
-			["VoidRift"] = "Р Р°Р·Р»РѕРј",
-			["Void Rift"] = "Р Р°Р·Р»РѕРј",
-			["Puppet"] = "РњР°СЂРёРѕРЅРµС‚РєР°",
-			["Iaido"] = "РР°Р№РґРѕ",
-			["FrostBite"] = "Р›РµРґСЏРЅРѕР№ СѓРєСѓСЃ",
-			["Frost Bite"] = "Р›РµРґСЏРЅРѕР№ СѓРєСѓСЃ",
-			["Bladestorm"] = "Р’РёС…СЂСЊ РєР»РёРЅРєРѕРІ",
-			["Claws"] = "РљРѕРіС‚Рё",
-			["Gore"] = "РљСЂРѕРІР°РІС‹Р№ РІР·СЂС‹РІ",
-			["LightningBlade"] = "Р“СЂРѕРјРѕРІРѕР№ РєР»РёРЅРѕРє",
-			["Lightning Blade"] = "Р“СЂРѕРјРѕРІРѕР№ РєР»РёРЅРѕРє",
-			["StarFall"] = "Р—РІРµР·РґРѕРїР°Рґ",
-			["Star Fall"] = "Р—РІРµР·РґРѕРїР°Рґ",
-			["Butterflies"] = "Р‘Р°Р±РѕС‡РєРё",
-			["Railgun"] = "Р РµР»СЊСЃРѕС‚СЂРѕРЅ",
-			["Nuke"] = "РЇРґРµСЂРЅС‹Р№ РІР·СЂС‹РІ",
-			["Meteor"] = "РњРµС‚РµРѕСЂРёС‚",
-			["Supernova"] = "РЎРІРµСЂС…РЅРѕРІР°СЏ",
-			["Missiles"] = "Р Р°РєРµС‚РЅС‹Р№ Р·Р°Р»Рї",
-			["HollowPurple"] = "РџСѓСЃС‚РѕС‚Р°",
-			["Hollow Purple"] = "РџСѓСЃС‚РѕС‚Р°",
-			["TimeStop"] = "РћСЃС‚Р°РЅРѕРІРєР° РІСЂРµРјРµРЅРё",
-			["Time Stop"] = "РћСЃС‚Р°РЅРѕРІРєР° РІСЂРµРјРµРЅРё",
-			["UFO"] = "РќР›Рћ",
-			["Volcano"] = "Р’СѓР»РєР°РЅ",
-			["SpiritBomb"] = "Р“РµРЅРєРё-РґР°РјР°",
-			["Spirit Bomb"] = "Р“РµРЅРєРё-РґР°РјР°",
-			["Ricochet"] = "Р РёРєРѕС€РµС‚",
-			["Tesseract"] = "РўРµСЃСЃРµСЂР°РєС‚",
-			["Cannonball"] = "РЇРґСЂРѕ",
-			["Bubble"] = "РџСѓР·С‹СЂСЊ",
-			["Drones"] = "Р”СЂРѕРЅС‹",
-			["Disco"] = "Р”РёСЃРєРѕ",
-			["Earthquake"] = "Р—РµРјР»РµС‚СЂСЏСЃРµРЅРёРµ",
-			["Glacier"] = "Р›РµРґРЅРёРє",
-			["Execution"] = "РљР°Р·РЅСЊ",
-			["Crows"] = "Р’РѕСЂРѕРЅС‹",
-			["KnifeRain"] = "Р”РѕР¶РґСЊ РЅРѕР¶РµР№",
-			["Knife Rain"] = "Р”РѕР¶РґСЊ РЅРѕР¶РµР№",
-			["Sand"] = "РџРµСЃРѕРє",
-			["Jackpot"] = "Р”Р¶РµРєРїРѕС‚",
-			["Portal"] = "РџРѕСЂС‚Р°Р»",
-			["Anvil"] = "РќР°РєРѕРІР°Р»СЊРЅСЏ",
-			["Paint"] = "РљСЂР°СЃРєР°",
-			["Shred"] = "РќР°СЂРµР·РєР°",
-			["Petrify"] = "РћРєР°РјРµРЅРµРЅРёРµ",
-			["Poison"] = "РЇРґ",
-			["Ninja"] = "РќРёРЅРґР·СЏ",
-			["Firework"] = "Р¤РµР№РµСЂРІРµСЂРє",
-			["Tornado"] = "РўРѕСЂРЅР°РґРѕ",
-			["Balloon"] = "РЁР°СЂРёРє",
-			["Levitate"] = "РќРµРІРµСЃРѕРјРѕСЃС‚СЊ",
-			["BlackHole"] = "Р§С‘СЂРЅР°СЏ РґС‹СЂР°",
-			["Black Hole"] = "Р§С‘СЂРЅР°СЏ РґС‹СЂР°",
-			["Screen Shake"] = "РўСЂСЏСЃРєР° СЌРєСЂР°РЅР°",
-			["Headshot"] = "РҐРµРґС€РѕС‚",
-			["Electric"] = "Р­Р»РµРєС‚СЂРѕ",
-			["Disintegrate"] = "Р Р°СЃРїР°Рґ",
-			["Explosion"] = "Р’Р·СЂС‹РІ",
-			["Freeze"] = "Р—Р°РјРѕСЂРѕР·РєР°",
-			["Glitch"] = "Р“Р»РёС‚С‡",
+			["Spin Mode"] = "Режим крутилки",
+			["Spin Speed"] = "Скорость крутилки",
+			["Spin"] = "Вращение",
+			["Spoof Move Direction"] = "Подмена направления",
+			["Spoof Strength"] = "Сила подмены",
+			["Spoof Velocity"] = "Подмена скорости",
+			["Star Aura"] = "Аура: Звезда",
+			["Star count"] = "Количество звёзд",
+			["Stardust"] = "Звёздная пыль",
+			["Starlight Aura"] = "Аура: Звёздный свет",
+			["Stars"] = "Звёзды",
+			["Start Rain Party"] = "Запустить дождь",
+			["Static (max offset)"] = "Статика (макс. смещение)",
+			["Stats"] = "Статистика",
+			["Status"] = "Статус",
+			["Stop Animations (others)"] = "Стопить анимации (других)",
+			["Stop For Everyone"] = "Остановить у всех",
+			["Stop Rain"] = "Остановить дождь",
+			["Stop emote"] = "Остановить эмоцию",
+			["Stopped"] = "Остановлено",
+			["Stopped."] = "Остановлено.",
+			["Stopped: "] = "Остановлено: ",
+			["Strength"] = "Сила",
+			["Studio Brightness"] = "Студия: яркость",
+			["Studio Haze"] = "Студия: плотность дымки",
+			["Studio Hour"] = "Студия: время суток",
+			["Studio Light"] = "Студия: свет",
+			["Studio Mist"] = "Студия: дымка",
+			["Studio Time"] = "Студия: время суток",
+			["Style"] = "Стиль",
+			["Summer"] = "Лето",
+			["Sun & moon"] = "Солнце и луна",
+			["Sun Rays"] = "Лучи солнца",
+			["Sun angle"] = "Угол солнца",
+			["Sun glare"] = "Блик солнца",
+			["Sun rays"] = "Солнечные лучи",
+			["Sun size"] = "Размер солнца",
+			["Sunlit"] = "На свету",
+			["Sunrise"] = "Рассвет",
+			["Sunset"] = "Закат",
+			["Sure?"] = "Точно?",
+			["Surviving"] = "Выживание",
+			["Sway"] = "Покачивание",
+			["Swim"] = "Плавание",
+			["System"] = "Система",
+			["TP Player"] = "ТП к игроку",
+			["TP Role"] = "ТП к роли",
+			["Tags"] = "Теги",
+			["Tail Color"] = "Цвет хвоста",
+			["Talk with other Pulse users"] = "Общение с пользователями Pulse",
+			["Talk"] = "Поговорить",
+			["Tantrum"] = "Истерика",
+			["Tap a link to copy it"] = "Нажми на ссылку, чтобы скопировать",
+			["Tap a player to fling them"] = "Нажми на игрока чтобы его флингануть",
+			["Targets"] = "Цели",
+			["Teleport Speed"] = "Скорость телепорта",
+			["Teleport failed"] = "Телепорт не удался",
+			["Teleport failed: %s"] = "Телепорт не удался: %s",
+			["Teleport to Player"] = "Телепорт к игроку",
+			["Teleport to garden (collect range)"] = "Телепорт в сад (радиус сбора)",
+			["Teleport"] = "Телепорт",
+			["Teleporting"] = "Телепорт",
+			["Tell me what's wrong and I'll point you the right way."] = "Рассказывай, что случилось, подскажу, куда идти.",
+			["Test Rain (me only)"] = "Проверить дождь (только себе)",
+			["Text size"] = "Размер текста",
+			["Text"] = "Текст",
+			["That's the big stuff! Small fixes and every next update land in our Discord first. Problem?"] = "Это главное! Мелкие фиксы и каждое следующее обновление первыми появляются в нашем Discord. Проблемы?",
+			["The new Nova menu: themes, glass, sizes, keybind list and floating cards. Pulse Chat with replies and reactions, Pulse Users to jump into other Pulse players' servers, Config Hub to share configs, owner and admin tags, map vote boost, a music player, game sounds and victory music."] = "Новое меню Nova: темы, стекло, размеры, список биндов и плавающие карточки. Pulse Chat с ответами и реакциями, Pulse Users, чтобы заходить на серверы к другим Pulse юзерам, Config Hub для обмена конфигами, метки владельца и админа, буст голосования за карту, музыкальный плеер, звуки игры и победная музыка.",
+			["Theme Creator"] = "Конструктор тем",
+			["Theme"] = "Тема",
+			["This config is already published"] = "Этот конфиг уже опубликован",
+			["This function is not finished yet."] = "Эта функция ещё не доделана.",
+			["This is a WAV. Roblox wants mp3 or ogg."] = "Это WAV. Roblox принимает mp3 или ogg.",
+			["This is a web page, not a file. Use the direct file link."] = "Это веб-страница, а не файл. Нужна прямая ссылка на файл.",
+			["Throw Knife"] = "Бросить нож",
+			["Time of day"] = "Время суток",
+			["Tint"] = "Оттенок",
+			["Title"] = "Название",
+			["Title: 3-32 characters"] = "Название: 3-32 символа",
+			["Today"] = "Сегодня",
+			["Toggle Menu"] = "Открыть/закрыть меню",
+			["Toggle OFF"] = "Тумблер ВЫКЛ",
+			["Toggle ON"] = "Тумблер ВКЛ",
+			["Toggle it off and on again and check its settings. Still broken? Send a short video in our Discord and we'll fix it fast."] = "Выключи и включи её заново и проверь настройки. Всё ещё сломано? Скинь короткое видео в наш Discord, починим быстро.",
+			["Tone mapping"] = "Тонмаппинг",
+			["Too fast"] = "Слишком часто",
+			["Too many requests"] = "Слишком много запросов",
+			["Too many requests, try later"] = "Слишком часто, попробуй позже",
+			["Too short - that does not look like the secret."] = "Слишком коротко — не похоже на секрет.",
+			["Tool Chams"] = "Чамсы на оружие",
+			["Tooltips"] = "Подсказки",
+			["Top Rock"] = "Топ-рок",
+			["Top"] = "Сверху",
+			["Topics"] = "Темы",
+			["Torso"] = "Тело",
+			["Total"] = "Всего",
+			["Touch Fling"] = "Тач Флинг",
+			["Toxic"] = "Токсичный",
+			["Toy"] = "Игрушка",
+			["Toys"] = "Игрушки",
+			["Tp Lobby"] = "В лобби",
+			["Tp Map"] = "На карту",
+			["Tp Murderer"] = "К убийце",
+			["Tp Sheriff"] = "К шерифу",
+			["Tracer Color"] = "Цвет трейсера",
+			["Tracer Duration"] = "Длительность трейсера",
+			["Tracer Method"] = "Метод трейсера",
+			["Tracer Speed"] = "Скорость трейсера",
+			["Tracer Style"] = "Стиль трейсера",
+			["Tracer Width"] = "Толщина трейсера",
+			["Tracers"] = "Трейсеры",
+			["Track unavailable"] = "Трек недоступен",
+			["Trade Value Counter"] = "Счётчик стоимости трейда",
+			["Trade"] = "Трейд",
+			["Trail"] = "След",
+			["Trap"] = "Трэп",
+			["Treble"] = "Высокие",
+			["Trending"] = "В тренде",
+			["Troll Fun"] = "Тролл-фан",
+			["Troll"] = "Тролл",
+			["Trolly Dances"] = "Танцы Тролли",
+			["Trolly NPC"] = "Тролли в лобби",
+			["Trolly Volume"] = "Громкость Тролли",
+			["Try again in a few seconds"] = "Попробуй через пару секунд",
+			["Try again later"] = "Попробуй позже",
+			["Turn off the heavy stuff: Shaders, Texture Pack, Weather and ESP glow. Your FPS will thank you."] = "Выключи тяжёлое: шейдеры, Texture Pack, погоду и свечение ESP. FPS скажет спасибо.",
+			["Twirl"] = "Вихрь",
+			["UI Size"] = "Размер меню",
+			["UI Theme"] = "Тема меню",
+			["UI Transparency"] = "Прозрачность меню",
+			["UI scale"] = "Масштаб меню",
+			["UIS Style"] = "Стиль UIS",
+			["Ultra Realism"] = "Ультра реализм",
+			["Unavailable"] = "Недоступен",
+			["Under Map"] = "Под картой",
+			["Underground"] = "Под землю",
+			["Unequip"] = "Снять",
+			["Universal (Cam Lock)"] = "Универсальный (Cam Lock)",
+			["Unknown"] = "Неизвестно",
+			["Unload hub"] = "Выгрузить хаб",
+			["Unlock All Effects (game menu)"] = "Выдать все эффекты (в меню игры)",
+			["Unpin"] = "Открепить",
+			["Unpinned"] = "Откреплён",
+			["Unrecognised format - not mp3 or ogg."] = "Формат не распознан — это не mp3 и не ogg.",
+			["Up to 4 tags"] = "Не больше 4 тегов",
+			["Uploading config..."] = "Загружаю конфиг...",
+			["Uploading"] = "Загрузка",
+			["Use Gradient (for target)"] = "Градиент (для цели)",
+			["Username or user ID"] = "Ник или ID игрока",
+			["Users"] = "Юзеры",
+			["Vaporwave"] = "Вейпорвейв",
+			["Version v0.01"] = "Версия v0.01",
+			["Version"] = "Версия",
+			["Victory Music"] = "Музыка победы",
+			["Vignette"] = "Виньетка",
+			["Visible"] = "Виден",
+			["Visuals"] = "Визуал",
+			["Vivid"] = "Сочный",
+			["Volume (local)"] = "Громкость (локально)",
+			["Volume applied to everyone."] = "Громкость применена ко всем.",
+			["Waiting"] = "Ожидание",
+			["Walk Speed Value"] = "Скорость ходьбы",
+			["Walk Speed"] = "Скорость ходьбы",
+			["Walk"] = "Ходьба",
+			["Wall Hop"] = "Отскок от стен",
+			["Wallbang"] = "Сквозь стены",
+			["Water Vortex (Feet)"] = "Водяной вихрь (под ноги)",
+			["Wave"] = "Волна",
+			["Weapon Skin Changer with its own Changer page in your inventory and Pulse rarity skins. Avatar skins, free animation bundles, emotes and combos that load without lag. Auras, hats, walk trails, self and tool chams. Everyone with Pulse sees your skins and effects too."] = "Смена скинов оружия со своей страницей Changer в инвентаре и скинами редкости Pulse. Скины аватара, бесплатные бандлы анимаций, эмоции и комбо, которые грузятся без лагов. Ауры, шляпы, следы, чамсы на себе и оружии. Все с Pulse видят твои скины и эффекты.",
+			["Weapon Skin Changer"] = "Смена скинов оружия",
+			["Weapon Skins"] = "Скины оружия",
+			["Wear"] = "Надеть",
+			["Weather"] = "Погода",
+			["What's new?"] = "Что нового?",
+			["White"] = "Белый",
+			["Who are you?"] = "Ты кто?",
+			["Wind Aura"] = "Аура: Ветер",
+			["Wind Lines"] = "Линии ветра",
+			["Window (main frame)"] = "Окно (главный фрейм)",
+			["Window opacity"] = "Непрозрачность",
+			["Wings & Halos"] = "Крылья и нимбы",
+			["Wings"] = "Крылья",
+			["Wins"] = "Победы",
+			["Wobble"] = "Колебание",
+			["World"] = "Мир",
+			["Worn"] = "Надетые",
+			["Wrong language for this chat"] = "Не тот язык для этого чата",
+			["X-Ray (see through walls)"] = "X-Ray (сквозь стены)",
+			["X-Ray Strength"] = "Сила X-Ray",
+			["X-Ray"] = "Сквозь стены",
+			["YOU "] = "ТЫ ",
+			["Yesterday"] = "Вчера",
+			["You already published this config"] = "Ты уже опубликовал этот конфиг",
+			["You are already on this server"] = "Ты уже на этом сервере",
+			["You are muted"] = "У тебя мут",
+			["You can publish up to 3 configs"] = "Можно опубликовать до 3 конфигов",
+			["You can't rate your own config"] = "Свой конфиг оценивать нельзя",
+			["You need the in-game Radio gamepass to play music. Buy it, then EQUIP (wear) the radio."] = "Для музыки нужен игровой геймпасс Radio. Купи его и НАДЕНЬ радио.",
+			["Your HWID"] = "Твой HWID",
+			["Your account is too new"] = "Аккаунт слишком новый",
+			["Your config"] = "Твой конфиг",
+			["Your rating: %d"] = "Твоя оценка: %d",
+			["Your server"] = "Твой сервер",
+			["Zombies: Kill All as Zombie"] = "Зомби: убить всех за зомби",
+			["Zombies: fling gun holders after reset"] = "Зомби: флинг стрелков после ресета",
+			["Zombies: shoot as Survivor"] = "Зомби: стрелять за выжившего",
+			["bundles"] = "бандлы",
+			["downloads"] = "скачиваний",
+			["emotes"] = "эмоции",
+			["favs"] = "избр.",
+			["min"] = "мин",
+			["new pings"] = "новых упоминаний",
+			["none"] = "никто",
+			["now"] = "сейчас",
+			["online"] = "в сети",
+			["published"] = "опубликован",
+			["selected"] = "выбрано",
+			["skins"] = "скинов",
+			["votes"] = "оценок",
+			["Map Vote"] = "Голосование за карту",
+			["Votes to add"] = "Сколько голосов",
+			["Dupe Votes"] = "Надюпать голоса",
+			["Stop"] = "Стоп",
+			["Vote Panel"] = "Панель голосования",
+			["Silent Respawn"] = "Тихий респавн",
+			["Waiting for vote"] = "Ждём голосование",
+			["Voting"] = "Голосование",
+			["Pick a map"] = "Выбери карту",
+			["Respawning"] = "Респавн",
+			["Voting ended"] = "Голосование закончилось",
+			["Vote not counted"] = "Голос не засчитан",
+			["Done"] = "Готово",
+			["No character"] = "Нет персонажа",
+			["Auto Dupe"] = "Авто дюп",
+			["Other maps"] = "Остальные карты",
+			["Don't dupe"] = "Не дюпать",
+			["Dupe most voted"] = "Дюпать лидера",
+			["Dupe first map"] = "Дюпать первую",
+			["Reset Priority"] = "Сбросить приоритет",
+			["Map Priority"] = "Приоритет карт",
+			["Farm Priority"] = "Приоритет под фарм",
+			["Explore Maps"] = "Изучать карты",
+			["Show Round Timer"] = "Показывать таймер раунда",
+			["Webhook"] = "Вебхук",
+			["Webhook URL"] = "Ссылка вебхука",
+			["Send Farm Stats"] = "Отправлять статистику",
+			["Every"] = "Каждые",
+			["Disconnect Alert"] = "Сообщать о кике",
+			["Send Test"] = "Отправить тест",
+			["Sent"] = "Отправлено",
+			["Invalid webhook URL"] = "Неверная ссылка вебхука",
+			["Send failed"] = "Не удалось отправить",
+			["Kill Effects"] = "Эффекты убийств",
+			["Knife Kill"] = "Убийство ножом",
+			["Gun Kill"] = "Убийство из пистолета",
+			["Only My Kills"] = "Только мои убийства",
+			["Kill Sounds"] = "Звуки убийств",
+			["Kill Volume"] = "Громкость",
+			["Preview Knife Kill"] = "Показать эффект ножа",
+			["Preview Gun Kill"] = "Показать эффект пистолета",
+			["Show All Effects"] = "Показать все эффекты",
+			["Stop Showing"] = "Остановить показ",
+			["Slash"] = "Разрез",
+			["Blood"] = "Кровь",
+			["Soul"] = "Душа",
+			["Shatter"] = "Осколки",
+			["Void"] = "Бездна",
+			["Sever"] = "Рассечение",
+			["Reaper"] = "Жнец",
+			["Impale"] = "Шипы",
+			["Inferno"] = "Пекло",
+			["Shadow"] = "Тень",
+			["Vampire"] = "Вампир",
+			["Thunder"] = "Гром",
+			["Orbital"] = "Орбитальный удар",
+			["Midas"] = "Мидас",
+			["Hologram"] = "Голограмма",
+			["BlastOff"] = "Улёт",
+			["Blast Off"] = "Улёт",
+			["Impact"] = "Отброс",
+			["Dragon"] = "Дракон",
+			["ShadowClones"] = "Теневые клоны",
+			["Shadow Clones"] = "Теневые клоны",
+			["Judgment"] = "Небесный суд",
+			["Hellfire"] = "Адское пламя",
+			["BlackFlash"] = "Чёрная вспышка",
+			["Black Flash"] = "Чёрная вспышка",
+			["PhantomBlades"] = "Призрачные клинки",
+			["Phantom Blades"] = "Призрачные клинки",
+			["CrystalPrison"] = "Кристальная тюрьма",
+			["Crystal Prison"] = "Кристальная тюрьма",
+			["BloodRitual"] = "Кровавый ритуал",
+			["Blood Ritual"] = "Кровавый ритуал",
+			["Chains"] = "Цепи",
+			["DemonHand"] = "Рука демона",
+			["Demon Hand"] = "Рука демона",
+			["VoidRift"] = "Разлом",
+			["Void Rift"] = "Разлом",
+			["Puppet"] = "Марионетка",
+			["Iaido"] = "Иайдо",
+			["FrostBite"] = "Ледяной укус",
+			["Frost Bite"] = "Ледяной укус",
+			["Bladestorm"] = "Вихрь клинков",
+			["Claws"] = "Когти",
+			["Gore"] = "Кровавый взрыв",
+			["LightningBlade"] = "Громовой клинок",
+			["Lightning Blade"] = "Громовой клинок",
+			["StarFall"] = "Звездопад",
+			["Star Fall"] = "Звездопад",
+			["Butterflies"] = "Бабочки",
+			["Railgun"] = "Рельсотрон",
+			["Nuke"] = "Ядерный взрыв",
+			["Meteor"] = "Метеорит",
+			["Supernova"] = "Сверхновая",
+			["Missiles"] = "Ракетный залп",
+			["HollowPurple"] = "Пустота",
+			["Hollow Purple"] = "Пустота",
+			["TimeStop"] = "Остановка времени",
+			["Time Stop"] = "Остановка времени",
+			["UFO"] = "НЛО",
+			["Volcano"] = "Вулкан",
+			["SpiritBomb"] = "Генки-дама",
+			["Spirit Bomb"] = "Генки-дама",
+			["Ricochet"] = "Рикошет",
+			["Tesseract"] = "Тессеракт",
+			["Cannonball"] = "Ядро",
+			["Bubble"] = "Пузырь",
+			["Drones"] = "Дроны",
+			["Disco"] = "Диско",
+			["Earthquake"] = "Землетрясение",
+			["Glacier"] = "Ледник",
+			["Execution"] = "Казнь",
+			["Crows"] = "Вороны",
+			["KnifeRain"] = "Дождь ножей",
+			["Knife Rain"] = "Дождь ножей",
+			["Sand"] = "Песок",
+			["Jackpot"] = "Джекпот",
+			["Portal"] = "Портал",
+			["Anvil"] = "Наковальня",
+			["Paint"] = "Краска",
+			["Shred"] = "Нарезка",
+			["Petrify"] = "Окаменение",
+			["Poison"] = "Яд",
+			["Ninja"] = "Ниндзя",
+			["Firework"] = "Фейерверк",
+			["Tornado"] = "Торнадо",
+			["Balloon"] = "Шарик",
+			["Levitate"] = "Невесомость",
+			["BlackHole"] = "Чёрная дыра",
+			["Black Hole"] = "Чёрная дыра",
+			["Screen Shake"] = "Тряска экрана",
+			["Headshot"] = "Хедшот",
+			["Electric"] = "Электро",
+			["Disintegrate"] = "Распад",
+			["Explosion"] = "Взрыв",
+			["Freeze"] = "Заморозка",
+			["Glitch"] = "Глитч",
 		}},
 	}
 
@@ -22307,9 +22719,10 @@ local FARM_OPTIONS = {"respawnOnFull", "antiFling", "avoidMurder", "autoFling", 
 
 function FarmState.create(context)
 	local state = {enabled = false, round = false, active = false, session = 0, total = 0, rate = 0,
-		respawnOnFull = false, antiFling = false, avoidMurder = false, autoFling = false, killAura = true,
-		pickGun = true, shootOnFull = true, collected = {}, full = {}, skipped = {}, containers = {}, containersAt = 0,
-		bagItems = {}, bagAt = 0, coinsStarted = 0, knownRound = false, forcedFull = false}
+		respawnOnFull = false, antiFling = false, avoidMurder = false, autoFling = false, killAura = false,
+		pickGun = false, shootOnFull = false, collected = {}, full = {}, skipped = {}, containers = {}, containersAt = 0,
+		bagItems = {}, bagAt = 0, coinsStarted = 0, knownRound = false, forcedFull = false,
+		coinFilter = "All", maxBag = 40, lastKind = "SnowToken"}
 	local environment = context.environment
 	pcall(function()
 		if not environment.isfile or not environment.readfile or not environment.isfile("PulseFarmMM2_config.json") then return end
@@ -22317,6 +22730,7 @@ function FarmState.create(context)
 		if type(saved) ~= "table" then return end
 		for _, key in FARM_OPTIONS do if type(saved[key]) == "boolean" then state[key] = saved[key] end end
 		if type(saved.totalCoins) == "number" then state.total = saved.totalCoins end
+		if saved.coinFilter == "All" or saved.coinFilter == "SnowToken" or saved.coinFilter == "Coin" then state.coinFilter = saved.coinFilter end
 	end)
 	return state
 end
@@ -22324,7 +22738,7 @@ end
 function FarmState.save(context, state)
 	if type(context.environment.writefile) ~= "function" then return end
 	pcall(function()
-		local saved = {totalCoins = state.total}
+		local saved = {totalCoins = state.total, coinFilter = state.coinFilter}
 		for _, key in FARM_OPTIONS do saved[key] = state[key] end
 		context.environment.writefile("PulseFarmMM2_config.json", context.http:JSONEncode(saved))
 	end)
@@ -22344,8 +22758,12 @@ end
 
 function FarmState.coinCollected(state, now, kind, count, maximum)
 	if state.coinsStarted == 0 then state.coinsStarted = now end
-	if type(kind) == "string" and type(count) == "number" and type(maximum) == "number" then state.full[kind] = count >= maximum end
+	if type(kind) == "string" and type(count) == "number" and type(maximum) == "number" then
+		state.full[kind] = count >= maximum
+		if maximum >= 1 and maximum <= 1000 then state.maxBag = maximum end
+	end
 	local name = type(kind) == "string" and kind or "Coin"
+	state.lastKind = name
 	local previous = state.collected[name] or 0
 	if not state.knownRound and state.collected[name] == nil and type(count) == "number" and count > 1 then previous = count - 1 end
 	local added = 1
@@ -22382,15 +22800,20 @@ function FarmState.isFull(context, state, now)
 		FarmState.refreshBag(context, state)
 	end
 	if not state.bag or not state.bag.Visible then return false end
-	for _, item in state.bagItems do if item.Parent and item.Visible then return true end end
+	for _, item in state.bagItems do
+		if item.Parent and item.Visible and (not item.Parent:IsA("GuiObject") or item.Parent.Visible) then return true end
+	end
 	return false
 end
 
 function FarmState.validCoin(context, state, coin)
 	if context.environment.getgenv().__pulseAntiCoin or not coin or not coin.Parent or not coin:IsA("BasePart") then return false end
-	if not coin:FindFirstChild("TouchInterest") or coin:GetAttribute("Collected") or state.skipped[coin] then return false end
-	local id = coin:GetAttribute("CoinID")
+	if not coin:FindFirstChild("TouchInterest") or coin:GetAttribute("Collected") or coin:GetAttribute("Delete") or coin:GetAttribute("RoundEnd") or state.skipped[coin] then return false end
+	local visual = coin:FindFirstChild("CoinVisual")
+	if visual and (visual:GetAttribute("Collected") or visual:GetAttribute("Delete") or visual:GetAttribute("RoundEnd")) then return false end
+	local id = coin:GetAttribute("CoinID") or (visual and visual:GetAttribute("CoinID"))
 	if id ~= nil and state.full[id] then return false end
+	if state.coinFilter and state.coinFilter ~= "All" and id ~= nil and tostring(id) ~= state.coinFilter then return false end
 	return true
 end
 
@@ -22799,7 +23222,7 @@ end
 function FarmMotion.home(context, motion, now)
 	if motion.homeCF and now - (motion.homeAt or 0) < 5 then return motion.homeCF end
 	motion.homeAt, motion.homeCF = now, nil
-	local lobby = context.workspace:FindFirstChild("Lobby")
+	local lobby = context.workspace:FindFirstChild("RegularLobby") or context.workspace:FindFirstChild("Lobby")
 	local spawns = lobby and lobby:FindFirstChild("Spawns")
 	if not spawns then return nil end
 	local total, count = context.environment.Vector3.zero, 0
@@ -22990,7 +23413,9 @@ function FarmRuntime.MapFarm.create(context)
 	local farm = {file = "PulseHub/mm2_mapfarm.json", data = {}, dirty = false, K = 1.3, first = setmetatable({}, {__mode = "k"})}
 	farm.SEED = {house2 = 20.1, hospital3 = 21.7, office3 = 23.4, mansion2 = 24.7, hotel2 = 24.8, bank2 = 25,
 		policestation = 25.2, factory = 26.5, biolab = 27, manor = 27.4, barn = 29.2, researchfacility = 29.9,
-		vampirescastle = 30.2, farmhouse = 30.9, spaceship = 31.9, mineshaft = 34.7, workplace = 39, milbase = 41.8}
+		vampirescastle = 30.2, farmhouse = 30.9, spaceship = 31.9, mineshaft = 34.7, workplace = 39, milbase = 41.8,
+		christmasitaly = 26.5, skivillage = 28.0, skivillageregularmode = 28.0, skivillage6v6 = 25.5,
+		toyshop = 24.5, logcabin = 25.0, workshop = 26.0, santaworkshop = 26.0, icecastle = 29.5}
 	pcall(function()
 		if type(environment.isfile) ~= "function" or not environment.isfile(farm.file) then return end
 		local data = context.http:JSONDecode(environment.readfile(farm.file))
@@ -23117,7 +23542,10 @@ function FarmRuntime.MapFarm.sample(farm)
 	if not container then return end
 	local positions = {}
 	for _, coin in container:GetChildren() do
-		if coin:IsA("BasePart") and coin:FindFirstChild("TouchInterest") and not coin:GetAttribute("Collected") then
+		local vis = coin:FindFirstChild("CoinVisual")
+		if coin:IsA("BasePart") and coin:FindFirstChild("TouchInterest") and not coin:GetAttribute("Collected")
+			and not coin:GetAttribute("Delete") and not coin:GetAttribute("RoundEnd")
+			and not (vis and (vis:GetAttribute("Collected") or vis:GetAttribute("RoundEnd"))) then
 			table.insert(positions, coin.Position)
 		end
 	end
@@ -23562,12 +23990,31 @@ function FarmRuntime.install(context)
 	api.getSession = function() return state.session end
 	api.getTotal = function() return state.total end
 	api.getRate = function() return state.rate end
+	api.getBag = function() return state.collected[state.lastKind] or 0, state.maxBag or 40, state.lastKind or "SnowToken" end
+	api.setCoinFilter = function(value)
+		if value == "All" or value == "SnowToken" or value == "Coin" then
+			state.coinFilter = value
+			FarmState.save(context, state)
+		end
+	end
+	api.getCoinFilter = function() return state.coinFilter or "All" end
 	api.getStatus = function()
 		if not state.round then return "waiting" end
 		if not state.active then return "spectating" end
 		return FarmState.isFull(context, state, environment.tick()) and "full" or "farming"
 	end
 	globals.__pulseFarmAPI = api
+	environment.task.spawn(function()
+		pcall(function()
+			local remotes = context.storage:WaitForChild("Remotes", 15)
+			local extras = remotes and remotes:FindFirstChild("Extras")
+			local amElite = extras and extras:FindFirstChild("AmElite")
+			if amElite and amElite:IsA("RemoteFunction") then
+				local okElite, elite = pcall(function() return amElite:InvokeServer() end)
+				if okElite and active() then state.maxBag = elite and 50 or 40 end
+			end
+		end)
+	end)
 	FarmRuntime.installRejoin(context, api)
 	local function active() return globals.PULSE_FARM_MM2_HEARTBEAT and globals.PULSE_FARM_MM2_VERSION == generation and context.isAlive() end
 	local mapFarm = FarmRuntime.MapFarm.install(context, active)
@@ -23600,6 +24047,11 @@ function FarmRuntime.install(context)
 			local remote = gameplay:FindFirstChild(name)
 			if remote then context.connect(remote.OnClientEvent, callback) end
 		end
+		listen("LoadingMap", function()
+			FarmState.roundStart(state, environment.tick(), false)
+			state.firstJump = true
+			FarmRuntime.resetMotion(motion)
+		end)
 		listen("RoundStart", function()
 			FarmState.roundStart(state, environment.tick(), false)
 			state.firstJump = true
@@ -23676,7 +24128,7 @@ end
 
 function FarmRuntime.Webhook.load(context)
 	local environment = context.environment
-	local settings = {url = "", on = false, every = 10, kick = true}
+	local settings = {url = "", on = false, every = 10, kick = false}
 	pcall(function()
 		if not environment.isfile or not environment.isfile("PulseHub/mm2_webhook.json") then return end
 		local data = context.http:JSONDecode(environment.readfile("PulseHub/mm2_webhook.json"))
@@ -23685,7 +24137,7 @@ function FarmRuntime.Webhook.load(context)
 		if type(data.url) == "string" then settings.url = data.url end
 		settings.on = data.on == true
 		settings.every = math.clamp(tonumber(data.every) or 10, 1, 60)
-		settings.kick = data.kick ~= false
+		settings.kick = data.kick == true
 	end)
 	return settings
 end
@@ -23730,12 +24182,45 @@ function FarmRuntime.Webhook.profile(state)
 		local materials = profile.Materials and profile.Materials.Owned or {}
 		result.coins = tonumber(materials.Coins)
 
-		local latest, candy
-		for name, value in materials do
-			local year = type(name) == "string" and tonumber(name:match("^Candies(%d+)$"))
-			if year and tonumber(value) and (not latest or year > latest) then latest, candy = year, name end
+		local evName, curId, keyId
+		pcall(function()
+			local shared = context.storage:FindFirstChild("SharedServices")
+			local evSvc = shared and shared:FindFirstChild("EventInfoService")
+			local mainEv = evSvc and environment.require(evSvc):GetMainEvent()
+			if type(mainEv) == "table" and mainEv.Status == "Started" and type(mainEv.EventStartInfo) == "table" then
+				evName = tostring(mainEv.Name or mainEv.Title or "")
+				curId = mainEv.EventStartInfo.CurrencyName
+				keyId = mainEv.EventStartInfo.KeyName
+			end
+		end)
+		if type(curId) == "string" and materials[curId] ~= nil then
+			result.eventAmount = tonumber(materials[curId])
+			result.eventKind = evName:lower():find("christ") and "christmas" or (evName:lower():find("hallow") and "halloween" or "event")
+			result.eventLabel = result.eventKind == "christmas" and "❄️ Snow Tokens" or (result.eventKind == "halloween" and "🍬 Candies" or ("🎁 " .. curId))
+		else
+			local latestSnow, snowKey
+			for name, value in materials do
+				local year = type(name) == "string" and tonumber(name:match("^SnowTokens(%d+)$"))
+				if year and tonumber(value) and (not latestSnow or year > latestSnow) then latestSnow, snowKey = year, name end
+			end
+			if snowKey then
+				result.eventAmount, result.eventKind, result.eventLabel = tonumber(materials[snowKey]), "christmas", "❄️ Snow Tokens"
+			else
+				local latest, candy
+				for name, value in materials do
+					local year = type(name) == "string" and tonumber(name:match("^Candies(%d+)$"))
+					if year and tonumber(value) and (not latest or year > latest) then latest, candy = year, name end
+				end
+				if candy then
+					result.candies = tonumber(materials[candy])
+					result.eventAmount, result.eventKind, result.eventLabel = result.candies, "halloween", "🍬 Candies"
+				end
+			end
 		end
-		if candy then result.candies = tonumber(materials[candy]) end
+		if type(keyId) == "string" and tonumber(materials[keyId]) then
+			result.eventKeys = tonumber(materials[keyId])
+			result.eventKeyLabel = keyId:find("SnowKey") and "🔑 Minty Keys" or "🔑 Event Keys"
+		end
 		result.level = tonumber(levels.GetLevel(profile.NewXP))
 		result.prestige = tonumber(profile.Prestige) or 0
 	end)
@@ -23753,22 +24238,23 @@ function FarmRuntime.Webhook.embed(state, kind, reason)
 	local profile = FarmRuntime.Webhook.profile(state)
 	local number = FarmRuntime.Webhook.number
 	local fields = {
-		{name = "рџЋ’ Session", value = "**+" .. number(session) .. "**", inline = true},
-		{name = "рџ“€ Per hour", value = "~" .. number(rate * 60), inline = true},
-		{name = "рџ†• Since last report", value = "+" .. number(math.max(session - (state.lastSess or 0), 0)), inline = true},
+		{name = "🎒 Session", value = "**+" .. number(session) .. "**", inline = true},
+		{name = "📈 Per hour", value = "~" .. number(rate * 60), inline = true},
+		{name = "🆕 Since last report", value = "+" .. number(math.max(session - (state.lastSess or 0), 0)), inline = true},
 	}
-	if profile.candies ~= nil then table.insert(fields, {name = "рџЌ¬ Candies", value = number(profile.candies), inline = true}) end
-	if profile.coins then table.insert(fields, {name = "рџЄ™ Coins", value = number(profile.coins), inline = true}) end
-	table.insert(fields, {name = "рџЏ† All-time farmed", value = number(total), inline = true})
+	if profile.eventAmount ~= nil then table.insert(fields, {name = profile.eventLabel or "❄️ Snow Tokens", value = number(profile.eventAmount), inline = true}) end
+	if profile.eventKeys ~= nil then table.insert(fields, {name = profile.eventKeyLabel or "🔑 Minty Keys", value = number(profile.eventKeys), inline = true}) end
+	if profile.coins then table.insert(fields, {name = "🪙 Coins", value = number(profile.coins), inline = true}) end
+	table.insert(fields, {name = "🏆 All-time farmed", value = number(total), inline = true})
 	if profile.level then
 		local prestige = FarmRuntime.Webhook.prestiges[profile.prestige or 0] or tostring(profile.prestige)
-		table.insert(fields, {name = "в­ђ Level", value = tostring(profile.level) .. (prestige ~= "" and " В· " .. prestige or ""), inline = true})
+		table.insert(fields, {name = "⭐ Level", value = tostring(profile.level) .. (prestige ~= "" and " · " .. prestige or ""), inline = true})
 	end
-	table.insert(fields, {name = "рџ“Ќ Status", value = FarmRuntime.Webhook.statuses[status] or tostring(status), inline = true})
-	table.insert(fields, {name = "вЏ± Runtime", value = FarmRuntime.Webhook.duration(environment.os.clock() - state.startAt), inline = true})
+	table.insert(fields, {name = "📍 Status", value = FarmRuntime.Webhook.statuses[status] or tostring(status), inline = true})
+	table.insert(fields, {name = "⏱ Runtime", value = FarmRuntime.Webhook.duration(environment.os.clock() - state.startAt), inline = true})
 
 	local title = kind == "test" and "Webhook Connected" or "Auto Farm Report"
-	local color = profile.candies ~= nil and 16753920 or 16104778
+	local color = profile.eventKind == "christmas" and 5162239 or (profile.eventKind == "halloween" and 16753920 or 16104778)
 	local description = string.format("**Player** `%s`\n**Server** `%s`", context.player.Name, tostring(environment.game.JobId):sub(1, 8))
 	if kind == "kick" then
 		title, color = "Disconnected", 15158332
@@ -23894,28 +24380,33 @@ function FarmRuntime.controls(context, api)
 	local grid = section:Grid({Columns = 2, Height = 66, MinWidth = 150})
 	local cards = {}
 	for _, options in {{"Session", "Accent", "timer"}, {"Coins / day", "Warning", "coins"},
+		{"Bag", "Info", "shopping-bag"}, {"Snow Tokens", "Accent", "snowflake"},
 		{"Total", "Info", "wallet"}, {"Status", "Success", "activity"}} do
-		pcall(function() cards[options[1]] = grid:Card({Name = options[1], Value = "-", Tone = options[2], Icon = options[3]}) end)
+		pcall(function() cards[options[1]] = grid:Card({Name = context.translation.tr(options[1]), Value = "-", Tone = options[2], Icon = options[3]}) end)
 	end
 	section:Header("Farm")
 	section:Dropdown({Text = "Farm Method", Options = {{code = "Under Map", label = "Under Map"},
 		{code = "Teleport", label = "Teleport"}, {code = "Fast", label = "Fast"}}, Default = settings.method or "Under Map",
 		Callback = function(value) if value == "Under Map" or value == "Teleport" or value == "Fast" then settings.method = value end end})
+	section:Dropdown({Text = "Coin Filter", Options = {{code = "All", label = context.translation.tr("All Coins")},
+		{code = "SnowToken", label = context.translation.tr("Snow Tokens")},
+		{code = "Coin", label = context.translation.tr("Regular Coins")}}, Default = api.getCoinFilter(),
+		Callback = function(value) api.setCoinFilter(value) end})
 	for _, option in {{"Farm Speed", "speed", 8, 22, 21}, {"Teleport Speed", "tpSpeed", 10, 26, 25}, {"Fast Speed", "fastSpeed", 8, 24, 24}} do
 		section:Slider({Text = option[1], Min = option[3], Max = option[4], Decimals = 0,
 			Default = math.clamp(tonumber(settings[option[2]]) or option[5], option[3], option[4]),
 			Callback = function(value) settings[option[2]] = value end})
 	end
 	section:Toggle({Text = "Auto Farm", Default = false, Callback = api.setEnabled})
-	section:Toggle({Text = "Auto Rejoin on Kick", Default = settings.rejoin ~= false, Callback = function(value) settings.rejoin = not not value end})
-	for _, option in {{"Pick Up Gun", "PickGun", true}, {"Shoot Murderer on full bag", "ShootFull", true},
+	section:Toggle({Text = "Auto Rejoin on Kick", Default = false, Callback = function(value) settings.rejoin = not not value end})
+	for _, option in {{"Pick Up Gun", "PickGun", false}, {"Shoot Murderer on full bag", "ShootFull", false},
 		{"Auto-Respawn on full bag", "Respawn", false}, {"Avoid Murderer", "Avoid", false},
 		{"Kill all on full bag (murder role)", "KillAura", false}} do
-		section:Toggle({Text = option[1], Default = option[3], Callback = api["set" .. option[2]]})
+		section:Toggle({Text = option[1], Default = false, Callback = api["set" .. option[2]]})
 	end
 	for _, option in {{"Zombies: shoot as Survivor", "zShoot"}, {"Zombies: Kill All as Zombie", "zKill"},
 		{"Zombies: fling gun holders after reset", "zFling"}} do
-		section:Toggle({Text = option[1], Default = settings[option[2]] ~= false, Callback = function(value) settings[option[2]] = not not value end})
+		section:Toggle({Text = option[1], Default = false, Callback = function(value) settings[option[2]] = not not value end})
 	end
 	local function format(value)
 		value = math.floor(value)
@@ -23925,12 +24416,25 @@ function FarmRuntime.controls(context, api)
 	end
 	environment.task.spawn(function()
 		local labels = {waiting = "Waiting", farming = "Farming", spectating = "Spectating", full = "Full bag"}
+		local profileRef, curId
+		pcall(function()
+			local modules = context.storage:FindFirstChild("Modules")
+			if modules and modules:FindFirstChild("ProfileData") then profileRef = environment.require(modules.ProfileData) end
+			local shared = context.storage:FindFirstChild("SharedServices")
+			local evSvc = shared and shared:FindFirstChild("EventInfoService")
+			local ev = evSvc and environment.require(evSvc):GetMainEvent()
+			curId = ev and ev.EventStartInfo and ev.EventStartInfo.CurrencyName or "SnowTokens2026"
+		end)
+		curId = curId or "SnowTokens2026"
 		while context.isAlive() do
 			environment.task.wait(0.4)
 			pcall(function()
+				local bagNow, bagMax = api.getBag()
+				local snowBal = profileRef and profileRef.Materials and profileRef.Materials.Owned and tonumber(profileRef.Materials.Owned[curId]) or 0
 				local values = {Session = format(api.getSession()), ["Coins / day"] = format(api.getRate() * 1440),
+					Bag = tostring(bagNow) .. "/" .. tostring(bagMax), ["Snow Tokens"] = format(snowBal),
 					Total = format(api.getTotal()), Status = context.translation.tr(labels[api.getStatus()] or api.getStatus())}
-				for name, card in cards do if card then card:Set(values[name]) end end
+				for name, card in cards do if card and values[name] then card:Set(values[name]) end end
 			end)
 		end
 	end)
@@ -24294,8 +24798,57 @@ function RoleFarm.controls(context, state)
 end
 
 local BoxFarm = {}
-local BOX_CURRENCIES = {"HalloweenKey2026", "Key", "Candies2026", "Coins"}
-local BOX_LABELS = {Candies2026 = "Candies", HalloweenKey2026 = "Halloween Key", Coins = "Coins", Key = "Key", Gems = "Gems"}
+local BOX_CURRENCIES = {"SnowKey2026", "HalloweenKey2026", "Key", "SnowTokens2026", "Candies2026", "Coins"}
+local BOX_LABELS = {SnowTokens2026 = "Snow Tokens", SnowKey2026 = "Minty Key", Candies2026 = "Candies",
+	HalloweenKey2026 = "Halloween Key", Coins = "Coins", Key = "Key", Gems = "Gems"}
+
+function BoxFarm.activeEvent(context, state)
+	if state.eventChecked then return state.eventInfo end
+	state.eventChecked = true
+	pcall(function()
+		local shared = context.storage:FindFirstChild("SharedServices")
+		local svc = shared and shared:FindFirstChild("EventInfoService")
+		local ev = svc and context.environment.require(svc):GetMainEvent()
+		if type(ev) == "table" and ev.Status == "Started" and type(ev.EventStartInfo) == "table" then
+			state.eventInfo = ev
+		end
+	end)
+	return state.eventInfo
+end
+
+function BoxFarm.currencyOrder(context, state)
+	local list, seen = {}, {}
+	local function push(code)
+		if type(code) == "string" and code ~= "" and not seen[code] then
+			seen[code] = true
+			table.insert(list, code)
+		end
+	end
+	local ev = BoxFarm.activeEvent(context, state)
+	if ev and ev.EventStartInfo then
+		push(ev.EventStartInfo.KeyName)
+		push(ev.EventStartInfo.CurrencyName)
+	end
+	for _, code in BOX_CURRENCIES do push(code) end
+	return list
+end
+
+function BoxFarm.labelFor(context, state, code)
+	if BOX_LABELS[code] then return BOX_LABELS[code] end
+	local database = BoxFarm.data(context, state)
+	local mat = database and database.Materials and database.Materials[code]
+	if type(mat) == "table" and (mat.ItemName or mat.Name) then return tostring(mat.ItemName or mat.Name) end
+	return tostring(code)
+end
+
+function BoxFarm.defaultBoxId(context, state)
+	local boxes = BoxFarm.catalog(context, state)
+	local ev = BoxFarm.activeEvent(context, state)
+	local evBox = ev and ev.Title and (ev.Title .. "Box") or "Christmas2026Box"
+	for _, box in boxes do if box.id == evBox then return box.id end end
+	if boxes[1] then return boxes[1].id end
+	return evBox
+end
 
 function BoxFarm.data(context, state)
 	if not state.database then
@@ -24355,14 +24908,23 @@ function BoxFarm.currency(context, state, box)
 		if price and BoxFarm.balance(context, state, selected) >= price then return selected, price end
 		return nil, price, selected
 	end
-	local first
-	for _, currency in BOX_CURRENCIES do
+	local first, bestNonZero
+	for _, currency in BoxFarm.currencyOrder(context, state) do
 		local price = box.price[currency]
 		if not price then continue end
 		first = first or currency
-		if BoxFarm.balance(context, state, currency) >= price then return currency, price end
+		local bal = BoxFarm.balance(context, state, currency)
+		if bal > 0 and not bestNonZero then bestNonZero = currency end
+		if bal >= price then return currency, price end
 	end
-	return nil, nil, first
+	for currency, price in box.price do
+		if currency == "Robux" or type(price) ~= "number" then continue end
+		first = first or currency
+		local bal = BoxFarm.balance(context, state, currency)
+		if bal > 0 and not bestNonZero then bestNonZero = currency end
+		if bal >= price then return currency, price end
+	end
+	return nil, nil, bestNonZero or first
 end
 
 function BoxFarm.find(context, state, id)
@@ -24390,7 +24952,13 @@ function BoxFarm.open(context, state)
 	if settings.anim then
 		pcall(function()
 			local controller = shop:FindFirstChild("BoxController")
-			if controller then controller:Fire({{MysteryBoxId = box.id, RewardedItemId = reward}}) end
+			if controller then
+				controller:Fire({{MysteryBoxId = box.id, RewardedItemId = reward}})
+				return
+			end
+			local clientServices = context.storage:FindFirstChild("ClientServices")
+			local svc = clientServices and clientServices:FindFirstChild("MysteryBoxService")
+			if svc then context.environment.require(svc):PlayOpeningAnimation({{MysteryBoxId = box.id, RewardedItemId = reward}}) end
 		end)
 	end
 	local rare = {Legendary = true, Godly = true, Ancient = true, Unique = true, Vintage = true, Chroma = true}
@@ -24406,11 +24974,23 @@ end
 function BoxFarm.install(context)
 	local settings, environment = context.configuration, context.environment
 	settings.boxes = type(settings.boxes) == "table" and settings.boxes or {}
-	if type(settings.boxes.id) ~= "string" then settings.boxes.id = "Halloween2026Box" end
-	if type(settings.boxes.cur) ~= "string" then settings.boxes.cur = "Auto" end
-	if tonumber(settings.boxes.delay) == nil then settings.boxes.delay = 1 end
 	local state = {on = false, opened = 0, state = "Off", busy = false}
+	local defaultBox = BoxFarm.defaultBoxId(context, state)
+	if type(settings.boxes.id) ~= "string" or not BoxFarm.find(context, state, settings.boxes.id) then
+		settings.boxes.id = defaultBox
+	end
+	local ev = BoxFarm.activeEvent(context, state)
+	if type(settings.boxes.cur) ~= "string"
+		or (ev and ev.Title == "Christmas2026" and (settings.boxes.cur == "Candies2026" or settings.boxes.cur == "HalloweenKey2026")) then
+		settings.boxes.cur = "Auto"
+	end
+	if tonumber(settings.boxes.delay) == nil then settings.boxes.delay = 1 end
 	state.openOnce = function() return BoxFarm.open(context, state) end
+	state.catalog = function() return BoxFarm.catalog(context, state) end
+	state.currencyFor = function(boxId)
+		local b = BoxFarm.find(context, state, boxId or settings.boxes.id)
+		return BoxFarm.currency(context, state, b)
+	end
 	environment.getgenv().__pulseBoxes = state
 	environment.task.spawn(function()
 		while context.isAlive() do
@@ -24440,11 +25020,21 @@ function BoxFarm.controls(context, state)
 	section:Header("Boxes")
 	local options = {}
 	for _, box in BoxFarm.catalog(context, state) do table.insert(options, {code = box.id, label = box.name}) end
-	if #options == 0 then options[1] = {code = "Halloween2026Box", label = "Halloween Box '26"} end
+	if #options == 0 then options[1] = {code = "Christmas2026Box", label = "Christmas Box '26"} end
 	section:Dropdown({Text = "Box", Options = options, Default = settings.id, Callback = function(value) if type(value) == "string" then settings.id = value end end})
-	section:Dropdown({Text = "Pay With", Options = {{code = "Auto", label = "Auto"}, {code = "Candies2026", label = "Candies"},
-		{code = "HalloweenKey2026", label = "Halloween Key"}, {code = "Coins", label = "Coins"},
-		{code = "Key", label = "Key"}, {code = "Gems", label = "Gems"}}, Default = settings.cur,
+	local payOptions, seenPay = {{code = "Auto", label = "Auto"}}, {Auto = true}
+	local function addPay(code)
+		if type(code) ~= "string" or code == "" or seenPay[code] then return end
+		seenPay[code] = true
+		table.insert(payOptions, {code = code, label = BoxFarm.labelFor(context, state, code)})
+	end
+	local ev = BoxFarm.activeEvent(context, state)
+	if ev and ev.EventStartInfo then
+		addPay(ev.EventStartInfo.CurrencyName)
+		addPay(ev.EventStartInfo.KeyName)
+	end
+	for _, code in {"SnowTokens2026", "SnowKey2026", "Coins", "Key", "Gems"} do addPay(code) end
+	section:Dropdown({Text = "Pay With", Options = payOptions, Default = settings.cur,
 		Callback = function(value) if type(value) == "string" then settings.cur = value end end})
 	section:Slider({Text = "Open Delay", Min = 0.5, Max = 5, Default = math.clamp(tonumber(settings.delay) or 1, 0.5, 5), Decimals = 1, Suffix = " s",
 		Callback = function(value) settings.delay = value end})
@@ -24462,9 +25052,322 @@ function BoxFarm.controls(context, state)
 				local currency, _, fallback = BoxFarm.currency(context, state, box)
 				currency = currency or fallback
 				local balance = currency and tostring(math.floor(BoxFarm.balance(context, state, currency))) .. " "
-					.. context.translation.tr(BOX_LABELS[currency] or currency) or "-"
+					.. context.translation.tr(BoxFarm.labelFor(context, state, currency)) or "-"
 				local values = {Opened = tostring(state.opened), Status = context.translation.tr(state.state), Balance = balance, ["Last Drop"] = state.lastName}
 				for name, card in cards do if card and values[name] then card:Set(values[name]) end end
+			end)
+		end
+	end)
+end
+
+local EventFarm = {}
+
+function EventFarm.counted(category)
+	return category == "Weapons" or category == "Pets" or category == "Materials"
+end
+
+function EventFarm.owned(owned, category, id)
+	if EventFarm.counted(category) then return tonumber(owned[id]) or 0 end
+	return table.find(owned, id) and 1 or 0
+end
+
+function EventFarm.collectCatalog(event, sync)
+	local info = event and event.EventStartInfo or {}
+	local found, result = {}, {}
+	local function add(category, id, data)
+		if category == "Item" then category = "Weapons" end
+		if category ~= "Weapons" and category ~= "Effects" and category ~= "Toys" and category ~= "Pets" then return end
+		if type(id) ~= "string" then return end
+		data = data or (sync[category] or {})[id]
+		if type(data) ~= "table" or found[category .. ":" .. id] then return end
+		found[category .. ":" .. id] = true
+		table.insert(result, {id = id, category = category, name = data.ItemName or data.Name or id, info = data})
+	end
+	for category, items in pairs(info.Items or {}) do
+		for id, data in pairs(items) do add(category, id, data) end
+	end
+	local seen = {}
+	local function walk(value, depth)
+		if type(value) ~= "table" or depth > 12 or seen[value] then return end
+		seen[value] = true
+		if value.ItemType and value.ItemID then add(value.ItemType, value.ItemID) end
+		if value.RewardType and value.RewardID then add(value.RewardType, value.RewardID) end
+		for _, child in pairs(value) do if type(child) == "table" then walk(child, depth + 1) end end
+	end
+	walk(info, 0)
+	if info.Gifting and type(info.Gifting.RewardID) == "string" then add("Weapons", info.Gifting.RewardID) end
+	for _, category in {"Weapons", "Effects", "Toys", "Pets"} do
+		for id, data in pairs(sync[category] or {}) do
+			if type(data) == "table" and event and event.Name and event.Year and data.Event == event.Name and tostring(data.Year) == tostring(event.Year) then
+				add(category, id, data)
+			end
+		end
+	end
+	table.sort(result, function(a, b) return a.id < b.id end)
+	return result
+end
+
+function EventFarm.install(context)
+	local environment, storage = context.environment, context.storage
+	local state = {esp = false, records = {}, highlights = {}, pendingWrites = {}, catalog = {}, event = nil}
+
+	pcall(function()
+		local shared = storage:FindFirstChild("SharedServices")
+		local evSvc = shared and shared:FindFirstChild("EventInfoService")
+		if evSvc then state.event = environment.require(evSvc):GetMainEvent() end
+		local db = storage:FindFirstChild("Database")
+		if db and db:FindFirstChild("Sync") then state.sync = environment.require(db.Sync) end
+		local mods = storage:FindFirstChild("Modules")
+		if mods and mods:FindFirstChild("ProfileData") then state.profile = environment.require(mods.ProfileData) end
+		local cs = storage:FindFirstChild("ClientServices")
+		if cs and cs:FindFirstChild("ItemPopupService") then state.popup = environment.require(cs.ItemPopupService) end
+		if cs and cs:FindFirstChild("MysteryBoxService") then state.boxSvc = environment.require(cs.MysteryBoxService) end
+		local remotes = storage:FindFirstChild("Remotes")
+		local inv = remotes and remotes:FindFirstChild("Inventory")
+		state.change = inv and inv:FindFirstChild("ChangeInventoryItem")
+		state.invChanged = inv and inv:FindFirstChild("InventoryDataChanged")
+		state.profileUpdate = inv and inv:FindFirstChild("ChangeProfileData")
+		state.updateClient = storage:FindFirstChild("UpdateDataClient")
+		if state.event and state.sync then state.catalog = EventFarm.collectCatalog(state.event, state.sync) end
+	end)
+
+	local function relinquish(category, id)
+		for key, rec in pairs(state.records) do
+			if (category == nil or rec.category == category) and (id == nil or rec.id == id) then state.records[key] = nil end
+		end
+	end
+
+	if state.change then
+		context.connect(state.change.OnClientEvent, function(category, id)
+			local key = tostring(category) .. ":" .. tostring(id)
+			local pending = state.pendingWrites[key] or 0
+			if pending > 0 then
+				state.pendingWrites[key] = pending > 1 and (pending - 1) or nil
+				return
+			end
+			relinquish(category, id)
+		end)
+	end
+	if state.profileUpdate then
+		context.connect(state.profileUpdate.OnClientEvent, function()
+			relinquish()
+		end)
+	end
+
+	local function writeInv(category, id, amount)
+		if not state.change or type(environment.firesignal) ~= "function" then return false, "signals unavailable" end
+		local key = tostring(category) .. ":" .. tostring(id)
+		state.pendingWrites[key] = (state.pendingWrites[key] or 0) + 1
+		local ok, err = pcall(environment.firesignal, state.change.OnClientEvent, category, id, amount)
+		if not ok then
+			local left = (state.pendingWrites[key] or 1) - 1
+			state.pendingWrites[key] = left > 0 and left or nil
+		else
+			environment.task.delay(1, function()
+				local left = (state.pendingWrites[key] or 0) - 1
+				state.pendingWrites[key] = left > 0 and left or nil
+			end)
+		end
+		return ok, err
+	end
+
+	state.addVisual = function(category, id, amount, showPopup)
+		amount = math.clamp(math.floor(tonumber(amount) or 1), 1, 1000000)
+		local db = state.sync and state.sync[category]
+		if not (db and db[id]) then return false, "item unavailable: " .. tostring(id) end
+		local own = state.profile and state.profile[category] and state.profile[category].Owned
+		if type(own) ~= "table" then return false, "inventory unavailable" end
+		local key = category .. ":" .. id
+		local counted = EventFarm.counted(category)
+		local previous
+		if counted then previous = own[id] else previous = EventFarm.owned(own, category, id) end
+		if not counted and previous > 0 then return true end
+		local rec = state.records[key]
+		if not rec or previous ~= rec.applied then
+			rec = {category = category, id = id, original = previous}
+			state.records[key] = rec
+		end
+		local total = counted and math.min((tonumber(previous) or 0) + amount, 1000000) or 1
+		rec.added = not counted and previous == 0
+		rec.emoteAdded = category == "Toys" and state.profile.Emotes and not table.find(state.profile.Emotes.Owned, id)
+		local ok, err = writeInv(category, id, total)
+		if not ok then return false, err end
+		if EventFarm.owned(own, category, id) ~= total then return false, "not applied" end
+		rec.applied = total
+		if showPopup and state.popup then pcall(function() state.popup:AddNewItem(id, category, amount) end) end
+		return true
+	end
+
+	state.restoreVisuals = function()
+		for _, rec in pairs(state.records) do
+			local own = state.profile and state.profile[rec.category] and state.profile[rec.category].Owned
+			if own and EventFarm.counted(rec.category) and own[rec.id] == rec.applied then
+				writeInv(rec.category, rec.id, rec.original)
+			elseif own and not EventFarm.counted(rec.category) and rec.added then
+				local idx = table.find(own, rec.id)
+				if idx then table.remove(own, idx) end
+				if rec.emoteAdded and state.profile.Emotes and state.profile.Emotes.Owned then
+					local eidx = table.find(state.profile.Emotes.Owned, rec.id)
+					if eidx then table.remove(state.profile.Emotes.Owned, eidx) end
+				end
+				if state.invChanged then pcall(function() state.invChanged:Fire(rec.category, rec.id, nil) end) end
+				if state.updateClient then pcall(function() state.updateClient:Fire(false, state.profile) end) end
+			end
+		end
+		table.clear(state.records)
+	end
+
+	local function clearHighlights()
+		for coin, h in pairs(state.highlights) do
+			if h and h.Parent then pcall(function() h:Destroy() end) end
+			state.highlights[coin] = nil
+		end
+	end
+
+	state.setEsp = function(value)
+		state.esp = not not value
+		if not state.esp then clearHighlights() end
+	end
+
+	context.connect(context.collection:GetInstanceRemovedSignal("CoinVisual"), function(coin)
+		local h = state.highlights[coin]
+		if h then pcall(function() h:Destroy() end); state.highlights[coin] = nil end
+	end)
+
+	environment.task.spawn(function()
+		while context.isAlive() do
+			environment.task.wait(0.8)
+			if not state.esp then continue end
+			pcall(function()
+				for _, coin in ipairs(context.collection:GetTagged("CoinVisual")) do
+					local active = coin:IsA("BasePart") and coin.Parent and not coin:GetAttribute("Collected")
+						and not coin:GetAttribute("Delete") and not coin:GetAttribute("RoundEnd")
+						and coin:GetAttribute("CoinID") == "SnowToken"
+					if active then
+						if not state.highlights[coin] then
+							local h = environment.Instance.new("Highlight")
+							h.Name = "PulseSnowTokenESP"
+							h.Adornee = coin
+							h.FillColor = environment.Color3.fromRGB(80, 198, 255)
+							h.FillTransparency = 0.42
+							h.OutlineColor = environment.Color3.fromRGB(235, 250, 255)
+							h.Parent = coin
+							state.highlights[coin] = h
+						end
+					elseif state.highlights[coin] then
+						pcall(function() state.highlights[coin]:Destroy() end)
+						state.highlights[coin] = nil
+					end
+				end
+			end)
+		end
+	end)
+
+	environment.getgenv().__pulseEvent = state
+	return state, function()
+		state.esp = false
+		clearHighlights()
+		pcall(state.restoreVisuals)
+		environment.getgenv().__pulseEvent = nil
+	end
+end
+
+function EventFarm.controls(context, state)
+	local section, environment = context.section, context.environment
+	local tr = context.translation.tr
+	section:Sub("Event")
+	section:Header("Christmas 2026")
+	local grid, cards = section:Grid({Columns = 2, Height = 66, MinWidth = 150}), {}
+	for _, opt in {{"Snow Tokens", "Accent", "snowflake"}, {"Minty Key", "Warning", "key"},
+		{"Pass Tier", "Info", "trophy"}, {"Gifts Given", "Success", "gift"}} do
+		pcall(function() cards[opt[1]] = grid:Card({Name = tr(opt[1]), Value = "-", Tone = opt[2], Icon = opt[3]}) end)
+	end
+	local function openNative(name)
+		pcall(function()
+			local mods = context.storage:FindFirstChild("Modules")
+			local ws = mods and mods:FindFirstChild("WindowService")
+			if ws then environment.require(ws):ToggleFrame(name) end
+		end)
+	end
+	local function notify(title, kind)
+		pcall(function()
+			local nova = environment.getgenv().__pulseMM2Nova
+			if nova and nova.Notify then nova:Notify({Title = title, Kind = kind or "info", Duration = 3}) end
+		end)
+	end
+	section:Toggle({Text = "Highlight Snow Tokens", Default = false, Callback = state.setEsp})
+	section:Button({Text = "Open Christmas Event", Callback = function() openNative("CurrentEvent") end})
+	section:Button({Text = "Open Inventory", Callback = function() openNative("Inventory") end})
+
+	section:Header("Christmas Visuals")
+	section:Button({Text = "Spawn All Christmas 2026 Items", Callback = function()
+		environment.task.spawn(function()
+			local count = 0
+			for _, item in ipairs(state.catalog) do
+				if not context.isAlive() then break end
+				if state.addVisual(item.category, item.id, 1, false) then count += 1 end
+				environment.task.wait()
+			end
+			notify("Spawned " .. tostring(count) .. " Christmas 2026 items (local)", "success")
+		end)
+	end})
+	section:Button({Text = "Spawn Sugar Bundle", Callback = function()
+		for _, entry in {{"Weapons", "Frosting"}, {"Weapons", "Icing"}, {"Effects", "Heartfelt26"}} do
+			state.addVisual(entry[1], entry[2], 1, true)
+		end
+		notify("Sugar Bundle spawned (local)", "success")
+	end})
+	section:Button({Text = "Spawn Peppermint Craft Set", Callback = function()
+		for _, id in {"Lollipop", "Gingerspray", "MintHammer", "MintHammerChroma"} do
+			state.addVisual("Weapons", id, 1, true)
+		end
+		notify("Peppermint Craft Set spawned (local)", "success")
+	end})
+	section:Button({Text = "Spawn Leaderboard Trophies (8)", Callback = function()
+		local count = 0
+		for _, item in ipairs(state.catalog) do
+			if item.info and item.info.Rarity == "Unique" and state.addVisual(item.category, item.id, 1, false) then count += 1 end
+		end
+		notify("Spawned " .. tostring(count) .. " trophies (local)", "success")
+	end})
+	section:Button({Text = "Spawn Cookiegun + Chroma", Callback = function()
+		state.addVisual("Weapons", "CookieGun", 1, true)
+		state.addVisual("Weapons", "CookieGunChroma", 1, true)
+		notify("Cookiegun set spawned (local)", "success")
+	end})
+	section:Button({Text = "Preview Christmas Box '26 (Lollipop)", Callback = function()
+		if not state.boxSvc then return end
+		environment.task.spawn(function()
+			local ok = pcall(function()
+				state.boxSvc:PlayOpeningAnimation({{MysteryBoxId = "Christmas2026Box", RewardedItemId = "Lollipop"}})
+			end)
+			if ok and context.isAlive() then state.addVisual("Weapons", "Lollipop", 1, true) end
+		end)
+	end})
+	section:Button({Text = "Restore Local Event Items", Callback = function()
+		state.restoreVisuals()
+		notify("Local Christmas items restored", "info")
+	end})
+
+	environment.task.spawn(function()
+		while context.isAlive() do
+			environment.task.wait(0.8)
+			pcall(function()
+				local ev = state.event
+				local info = ev and ev.EventStartInfo or {}
+				local curId = info.CurrencyName or "SnowTokens2026"
+				local keyId = info.KeyName or "SnowKey2026"
+				local owned = state.profile and state.profile.Materials and state.profile.Materials.Owned or {}
+				local evProf = state.profile and ev and state.profile[ev.Title] or {}
+				local totalTiers = info.BattlePass and info.BattlePass.TotalTiers or 30
+				local reqGifts = info.Gifting and info.Gifting.RewardRequiredAmount or 100
+				local vals = {
+					["Snow Tokens"] = tostring(math.floor(tonumber(owned[curId]) or 0)),
+					["Minty Key"] = tostring(math.floor(tonumber(owned[keyId]) or 0)),
+					["Pass Tier"] = tostring(evProf.CurrentTier or 1) .. "/" .. tostring(totalTiers),
+					["Gifts Given"] = tostring(evProf.GiftsGiven or 0) .. "/" .. tostring(reqGifts),
+				}
+				for name, card in cards do if card and vals[name] then card:Set(vals[name]) end end
 			end)
 		end
 	end)
@@ -27053,7 +27956,7 @@ function EspRadar.create(state, player)
 		Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=60&h=60", ZIndex = 11}, frame)
 	create("UICorner", {CornerRadius = environment.UDim.new(1, 0)}, image)
 	local edge = stroke(image, 1.5)
-	local arrow = create("TextLabel", {BackgroundTransparency = 1, Size = environment.UDim2.fromScale(1, 1), Text = "в–І",
+	local arrow = create("TextLabel", {BackgroundTransparency = 1, Size = environment.UDim2.fromScale(1, 1), Text = "▲",
 		RichText = false, Font = environment.Enum.Font.GothamBlack, TextScaled = true, TextStrokeTransparency = 0, ZIndex = 11}, frame)
 	local text = create("TextLabel", {BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(0.5, 0),
 		Position = environment.UDim2.new(0.5, 0, 1, 3), Size = environment.UDim2.fromOffset(150, 16), TextSize = 11,
@@ -27620,7 +28523,7 @@ function EspFeature.boxControls(state)
 	EspFeature.toggle(state, "gradient", "Gradient", function()
 		EspFeature.colorpicker(state, "gradientColour", "Second Color")
 		EspFeature.dropdown(state, "boxGradStyle", "Box Gradient Style", {"Two Color", "Role Fade"})
-		EspFeature.slider(state, {field = "boxGradAngle", text = "Box Gradient Angle", min = 0, max = 360, decimals = 0, suffix = "В°"})
+		EspFeature.slider(state, {field = "boxGradAngle", text = "Box Gradient Angle", min = 0, max = 360, decimals = 0, suffix = "°"})
 	end)
 end
 
@@ -28444,7 +29347,7 @@ function KnifeAim.controls(state)
 		}, Callback = function(value) state.mode = value end})
 		section:Slider({Text = "Max Distance", Min = 30, Max = 400, Default = 250, Decimals = 0, Suffix = " st",
 			Callback = function(value) state.maxDist = value end})
-		section:Slider({Text = "Aim FOV", Min = 10, Max = 360, Default = 360, Decimals = 0, Suffix = "В°",
+		section:Slider({Text = "Aim FOV", Min = 10, Max = 360, Default = 360, Decimals = 0, Suffix = "°",
 			Callback = function(value) state.fov = value end})
 		section:Toggle({Text = "Wall Check", Default = true, Callback = function(value) state.wall, state.cache = not not value, nil end})
 		section:Toggle({Text = "Predict Movement", Default = true, Callback = function(value) state.predict, state.cache = not not value, nil end})
@@ -31900,7 +32803,7 @@ function WeaponSkins.updateCatalog(state)
 	if not state.catalog then return end
 	local items = SkinCatalog.filter(state.list or {}, state.kind, state.rarity, state.query)
 	local options = {}
-	for _, item in items do table.insert(options, {code = item.key, label = item.name .. " В· " .. item.type .. " В· " .. item.rarity}) end
+	for _, item in items do table.insert(options, {code = item.key, label = item.name .. " · " .. item.type .. " · " .. item.rarity}) end
 	state.catalog.SetOptions(options)
 end
 
@@ -42255,7 +43158,7 @@ function CustomCursor.gallery(state)
 		for _, item in ipairs({{"cursorSpin", "Spin"}, {"cursorPulse", "Pulse"}, {"cursorRainbow", "Rainbow"}, {"cursorClick", "Bounce"}}) do
 			if settings[item[1]] then table.insert(details, context.translation.tr(item[2])) end
 		end
-		detail.Text = table.concat(details, " В· ")
+		detail.Text = table.concat(details, " · ")
 		context.nova.paint(outline, "Color", shape ~= "Off" and "Accent" or "Glass", "Quick")
 		outline.Transparency = shape ~= "Off" and 0.45 or 0.86
 	end
@@ -42395,7 +43298,7 @@ function CustomCursor.install(context)
 	toggle("Recolor Images", "cursorTint")
 	toggle("Rainbow Cursor", "cursorRainbow", function() slider("Rainbow Speed", "cursorRainbowSpd", 1, 10) end)
 	toggle("Cursor Pulse", "cursorPulse", function() slider("Pulse Speed", "cursorPulseSpd", 1, 10); slider("Pulse Size", "cursorPulseAmt", 5, 80, "%") end)
-	toggle("Cursor Spin", "cursorSpin", function() slider("Spin Speed", "cursorSpinSpd", 10, 1080, "В°"); toggle("Reverse Spin", "cursorSpinRev") end)
+	toggle("Cursor Spin", "cursorSpin", function() slider("Spin Speed", "cursorSpinSpd", 10, 1080, "°"); toggle("Reverse Spin", "cursorSpinRev") end)
 	toggle("Click Bounce", "cursorClick", function() slider("Bounce Size", "cursorClickAmt", 5, 80, "%") end)
 	if context.inputService.InputBegan then context.connect(context.inputService.InputBegan, function(input)
 		if input.UserInputType == env.Enum.UserInputType.MouseButton1 then state.clickAt = os.clock() end
@@ -43634,7 +44537,7 @@ local function weatherData(environment)
 	local grades = { Snow = { tint = Color3.fromRGB(228, 240, 255), saturation = - 0.14, contrast = 0.04, brightness = 0.02 }, Fireflies = { tint = Color3.fromRGB(205,
 	218, 255), saturation = - 0.08, contrast = 0.05, brightness = - 0.05 }, Embers = { tint = Color3.fromRGB(255, 226, 198), saturation = 0.05,
 	contrast = 0.06, brightness = - 0.02 }, Ash = { tint = Color3.fromRGB(255, 226, 205), saturation = - 0.25, contrast = 0.06, brightness = - 0.04 } };
-	
+
 	return textures, sounds, recipes, grades
 end
 
@@ -44306,7 +45209,7 @@ function Weather.install(context)
 	end})
 	section:Group({Title = "Wind", Side = "Left"})
 	slider("Wind strength", "wind", 0, 18, 1)
-	slider("Wind direction", "windAngle", 0, 360, 0, "В°")
+	slider("Wind direction", "windAngle", 0, 360, 0, "°")
 	slider("Falling speed", "speed", 60, 150, 0, "%")
 	toggle("Gentle gusts", "gusts")
 	section:Group({Title = "Sky", Side = "Right"})
@@ -46935,14 +47838,17 @@ function AnimationFeature.catalog(state, kind)
 	local function notify(ok, message)
 		context.window:Notify({Title = context.translation.tr(kind == "emote" and "Emote" or kind == "skin" and "Skin" or "Animation"), Text = message, Kind = ok and "success" or "danger"})
 	end
-	local function search()
+	local function search(silent)
 		serial += 1
 		local current = serial
 		local query = text:gsub("^%s+", ""):gsub("%s+$", "")
 		context.environment.task.spawn(function()
 			local ok, results = pcall(AnimationFeature.search, state, kind, query)
 			if not state.alive or current ~= serial then return end
-			if not ok then notify(false, "Catalog error (rate limit?). Try again."); return end
+			if not ok then
+				if not silent then notify(false, "Catalog error (rate limit?). Try again.") end
+				return
+			end
 			names = {}
 			for _, result in results do names[result.code] = result.label end
 			dropdown.SetOptions(results)
@@ -46956,7 +47862,7 @@ function AnimationFeature.catalog(state, kind)
 			context.environment.task.spawn(function() local ok, message = apply(value); notify(ok, message) end)
 			return
 		end
-		search()
+		search(false)
 	end})
 	section:Button({Text = "Apply", Callback = function()
 		if not selected then return end
@@ -46975,7 +47881,10 @@ function AnimationFeature.catalog(state, kind)
 		AnimationFeature.save(state)
 		if state.favRefresh then state.favRefresh() end
 	end})
-	search()
+	local delaySec = kind == "skin" and 0.6 or (kind == "emote" and 2.2 or 1.4)
+	context.environment.task.delay(delaySec, function()
+		if state.alive then search(true) end
+	end)
 end
 
 function AnimationFeature.install(context)
@@ -47157,7 +48066,7 @@ function PulseApplication.Mobile.refresh(state)
 		button.BackgroundColor3 = style.style == "Glass" and environment.Color3.fromRGB(200, 205, 220) or environment.Color3.fromRGB(28, 28, 32)
 		button.BackgroundTransparency = style.style == "Glass" and 0.65 or 0.15
 		button.TextColor3 = environment.Color3.fromRGB(255, 255, 255)
-		button.Text = item.label .. (style.lock[item.key] and " рџ”’" or "")
+		button.Text = item.label .. (style.lock[item.key] and " 🔒" or "")
 	end
 end
 
@@ -47799,81 +48708,81 @@ function PulseApplication.Trolly.lyricStep(state, time)
 end
 
 PulseApplication.Trolly.busikLyrics = {
-	{endsAt = 2.25, words = {{0, "Р­С‚Р°"}, {0.6, "СЂРѕР·РѕРІР°СЏ"}, {0.98, "С…СѓР№РЅСЏ"}, {1.3, "СЃРїРёР·РґРёР»Р°"}, {1.82, "Р±СѓСЃРёРє"}}},
-	{endsAt = 3.3, words = {{2.2, "Сѓ"}, {2.4, "РўР¦РљС€РЅРёРєРѕРІ,"}}},
-	{endsAt = 4.82, words = {{3.36, "С‡С‚РѕР±С‹"}, {3.5, "РґРѕРµС…Р°С‚СЊ"}, {3.92, "РґРѕ"}, {4.1, "Р°СЌСЂРѕРїРѕСЂС‚Р°"}}},
-	{endsAt = 6.65, words = {{4.78, "Рё"}, {5.06, "РїРѕРїР°СЃС‚СЊ"}, {5.44, "РЅР°"}, {5.6, "РѕСЃС‚СЂРѕРІ"}, {5.9, "Р­РїС€С‚РµР№РЅР°."}}},
-	{endsAt = 7.66, words = {{6.76, "Р"}, {6.9, "РµС‘"}, {7.04, "С‚Р°Рј"}, {7.2, "РЅРµ"}, {7.36, "СЃРјРѕРіР»Рё"}}},
-	{endsAt = 8.86, words = {{7.68, "РјРѕР±РёР»РёР·РёСЂРѕРІР°С‚СЊ"}, {8.26, "РЅР°"}, {8.44, "С„СЂРѕРЅС‚,"}}},
-	{endsAt = 10.6, words = {{8.92, "РЅРѕ"}, {9.04, "РњР°С€РѕРЅРєР°"}, {9.48, "РЅРµ"}, {9.68, "СЃРїСЂР°РІРёР»Р°СЃСЊ"}, {9.98, "СЃ"}, {10.1, "СѓРїСЂР°РІР»РµРЅРёРµРј"}}},
-	{endsAt = 12.45, words = {{10.62, "Рё"}, {10.88, "СЂР°Р·СЉРµР±Р°Р»Р°"}, {11.32, "Р±СѓСЃРёРє"}, {11.6, "РўР¦РљС€РЅРёРєРѕРІ."}}},
-	{endsAt = 13.72, words = {{12.66, "РўР¦РљС€РЅРёРєРё"}, {13.22, "СЃРєР°Р·Р°Р»Рё,"}}},
-	{endsAt = 15.25, words = {{13.76, "С‡С‚Рѕ"}, {13.82, "РµСЃР»Рё"}, {14.08, "РњРёС€РєРѕ"}, {14.34, "РЅРµ"}, {14.54, "РїРѕС‡РёРЅРёС‚"}, {14.86, "Р±СѓСЃРёРє,"}}},
-	{endsAt = 15.88, words = {{15.28, "С‚Рѕ"}, {15.34, "РµРіРѕ"}, {15.5, "Рё"}, {15.6, "РњР°С€РєРѕ"}}},
-	{endsAt = 17, words = {{15.9, "РѕС‚РїСЂР°РІСЏС‚"}, {16.34, "РїРѕРґ"}, {16.48, "Р‘Р°С…РјСѓС‚."}}},
-	{endsAt = 18.44, words = {{17.1, "РњРёС€РєРѕ"}, {17.42, "РЅРµ"}, {17.6, "С…РѕС‚РµР»"}, {17.82, "РїРѕРґ"}, {18, "Р‘Р°С…РјСѓС‚"}}},
-	{endsAt = 20.2, words = {{18.46, "Рё"}, {18.74, "СЂРµС€РёР»"}, {19.06, "РїРѕС‡РёРЅРёС‚СЊ"}, {19.6, "Р±СѓСЃРёРє."}}},
-	{endsAt = 21.6, words = {{20.32, "Рђ"}, {20.48, "РІ"}, {20.6, "СЌС‚Рѕ"}, {20.64, "РІСЂРµРјСЏ"}, {20.9, "РўР¦РљС€РЅРёРєРё"}}},
-	{endsAt = 23.25, words = {{21.62, "РїРѕРґСЉРµРґР°Р»Рё"}, {22.16, "С…Р°РІС‡РёРєСѓ"}, {22.62, "РњРёС€РєРѕ,"}}},
-	{endsAt = 24.42, words = {{23.3, "РЅРѕ"}, {23.48, "РїР»РµРЅРЅС‹Р№"}, {23.84, "РІРѕРµРЅРЅС‹Р№"}, {24.22, "РќРђРўРћ"}}},
-	{endsAt = 26.06, words = {{24.44, "РЅРµ"}, {24.68, "С…РѕС‚РµР»"}, {24.94, "С‚Р°Рє"}, {25.22, "РїСЂРѕСЃС‚Рѕ"}, {25.48, "СЃРґР°РІР°С‚СЊ"}, {25.84, "С…Р°С‚Сѓ"}}},
-	{endsAt = 29.35, words = {{26.08, "РўР¦РљС€РЅРёРєР°Рј"}, {26.9, "Рё"}, {27.12, "СЂРµС€РёР»"}, {27.4, "РїРѕСЃС‚СЂРѕРёС‚СЊ"}, {28.04, "СѓРєСЂРµРїСЂР°Р№РѕРЅС‹."}}},
+	{endsAt = 2.25, words = {{0, "Эта"}, {0.6, "розовая"}, {0.98, "хуйня"}, {1.3, "спиздила"}, {1.82, "бусик"}}},
+	{endsAt = 3.3, words = {{2.2, "у"}, {2.4, "ТЦКшников,"}}},
+	{endsAt = 4.82, words = {{3.36, "чтобы"}, {3.5, "доехать"}, {3.92, "до"}, {4.1, "аэропорта"}}},
+	{endsAt = 6.65, words = {{4.78, "и"}, {5.06, "попасть"}, {5.44, "на"}, {5.6, "остров"}, {5.9, "Эпштейна."}}},
+	{endsAt = 7.66, words = {{6.76, "И"}, {6.9, "её"}, {7.04, "там"}, {7.2, "не"}, {7.36, "смогли"}}},
+	{endsAt = 8.86, words = {{7.68, "мобилизировать"}, {8.26, "на"}, {8.44, "фронт,"}}},
+	{endsAt = 10.6, words = {{8.92, "но"}, {9.04, "Машонка"}, {9.48, "не"}, {9.68, "справилась"}, {9.98, "с"}, {10.1, "управлением"}}},
+	{endsAt = 12.45, words = {{10.62, "и"}, {10.88, "разъебала"}, {11.32, "бусик"}, {11.6, "ТЦКшников."}}},
+	{endsAt = 13.72, words = {{12.66, "ТЦКшники"}, {13.22, "сказали,"}}},
+	{endsAt = 15.25, words = {{13.76, "что"}, {13.82, "если"}, {14.08, "Мишко"}, {14.34, "не"}, {14.54, "починит"}, {14.86, "бусик,"}}},
+	{endsAt = 15.88, words = {{15.28, "то"}, {15.34, "его"}, {15.5, "и"}, {15.6, "Машко"}}},
+	{endsAt = 17, words = {{15.9, "отправят"}, {16.34, "под"}, {16.48, "Бахмут."}}},
+	{endsAt = 18.44, words = {{17.1, "Мишко"}, {17.42, "не"}, {17.6, "хотел"}, {17.82, "под"}, {18, "Бахмут"}}},
+	{endsAt = 20.2, words = {{18.46, "и"}, {18.74, "решил"}, {19.06, "починить"}, {19.6, "бусик."}}},
+	{endsAt = 21.6, words = {{20.32, "А"}, {20.48, "в"}, {20.6, "это"}, {20.64, "время"}, {20.9, "ТЦКшники"}}},
+	{endsAt = 23.25, words = {{21.62, "подъедали"}, {22.16, "хавчику"}, {22.62, "Мишко,"}}},
+	{endsAt = 24.42, words = {{23.3, "но"}, {23.48, "пленный"}, {23.84, "военный"}, {24.22, "НАТО"}}},
+	{endsAt = 26.06, words = {{24.44, "не"}, {24.68, "хотел"}, {24.94, "так"}, {25.22, "просто"}, {25.48, "сдавать"}, {25.84, "хату"}}},
+	{endsAt = 29.35, words = {{26.08, "ТЦКшникам"}, {26.9, "и"}, {27.12, "решил"}, {27.4, "построить"}, {28.04, "укрепрайоны."}}},
 }
 
 PulseApplication.Trolly.pigLyrics = {
-	{endsAt = 1, words = {{0, "РђР»С‘"}, {0.42, "С‚С‹,"}, {0.54, "Рї*РґР°СЂСЊ,"}, {0.8, "РµР±Р°РЅС‹Р№,"}}},
-	{endsAt = 1.88, words = {{1.02, "СЌС‚Рѕ"}, {1.16, "РІС‹РµР±Р°РЅС‹Р№,"}, {1.5, "С€РЅСЋС€Р»РёРєРёР№,"}}},
-	{endsAt = 2.7, words = {{1.9, "Сѓ"}, {1.95, "С‚РµР±СЏ"}, {2, "РјРѕСЏ"}, {2.1, "СЃР»СЋС…Р°"}, {2.32, "СЃ"}, {2.42, "РѕРґРЅРѕР№"}, {2.5, "РЅРѕРіРѕР№"}}},
-	{endsAt = 3.6, words = {{2.72, "РєР°С‚Р°РµС‚СЃСЏ"}, {2.98, "РЅР°"}, {3.08, "СЃС‚СѓР»Рµ"}, {3.2, "РёРЅРІР°Р»РёРґРѕРј,"}}},
-	{endsAt = 4.05, words = {{3.64, "С‚СѓРґР°-СЃСЋРґР°,"}}},
-	{endsAt = 5.04, words = {{4.08, "РЅР°С…СѓР№"}, {4.12, "РїРѕ"}, {4.24, "РєРІР°СЂС‚РёСЂРµ"}, {4.56, "С‚РІРѕРё"}, {4.78, "С‚СѓР±РѕС‡РєРё"}}},
-	{endsAt = 6.22, words = {{5.06, "РїРѕРґР±РёСЂР°РµС‚"}, {5.42, "РїРѕСЃР»Рµ"}, {5.6, "РїСѓР·Р°"}, {5.86, "Р±Р°С‚Рё"}, {6.02, "С‚РІРѕРµРіРѕ"}}},
-	{endsAt = 7.2, words = {{6.24, "РµР±Р°РЅРѕРіРѕ"}, {6.58, "Р°Р»РєРѕР·Р°Р¶РёРЅРѕРіРѕ,"}}},
-	{endsAt = 8.28, words = {{7.22, "РЅР°С…СѓР№,"}, {7.44, "РєРѕС‚РѕСЂРѕРіРѕ"}, {7.48, "РїСѓР·Рѕ"}, {7.68, "СЃР»РµС‚Р°РµС‚"}, {7.98, "РґРѕ"}, {8.12, "РєРѕР»РµРЅ,"}}},
-	{endsAt = 8.8, words = {{8.3, "СЌС‚Рѕ"}, {8.4, "РїРёР·РґРµС†,"}}},
-	{endsAt = 9.86, words = {{8.82, "РїСЂРѕСЃС‚Рѕ"}, {8.86, "Р¶РёСЂ,"}, {9.18, "РµР±Р°РЅС‹Р№,"}, {9.54, "Р¶РёСЂ"}, {9.64, "С‚СЂРµСЃС‚,"}}},
-	{endsAt = 10.74, words = {{9.88, "РЅР°С…СѓР№,"}, {10.04, "РµРјСѓ"}, {10.14, "РїСѓР·Рѕ"}, {10.42, "РґР°Р»,"}, {10.56, "Р±Р»СЏРґСЊ,"}}},
-	{endsAt = 12.2, words = {{10.76, "СЌС‚Рѕ"}, {10.84, "РІРїРёС‚Р°Р»Р°"}, {11.18, "РіСѓР±РєР°,"}, {11.48, "РµР±Р°РЅС‹Р№"}, {11.78, "РЎРїР°РЅС‡ Р‘РѕР±,"}}},
-	{endsAt = 12.98, words = {{12.22, "РґРІСѓРјСЏ"}, {12.4, "Р·СѓР±Р°РјРё,"}, {12.8, "РЅР°С…СѓР№,"}}},
-	{endsAt = 13.52, words = {{13, "РјРЅРµ"}, {13.06, "РІ"}, {13.16, "С…СѓР№"}, {13.24, "С‚С‹С‡РµС‚,"}}},
-	{endsAt = 14, words = {{13.54, "Рї*РґР°СЂСЊ,"}, {13.76, "РµР±Р°РЅС‹Р№,"}}},
-	{endsAt = 15.38, words = {{14.02, "Сѓ"}, {14.06, "РЅРµРіРѕ"}, {14.14, "РЅРѕСЃ"}, {14.26, "Р±РѕР»СЊС€Рµ,"}, {14.48, "С‡РµРј"}, {14.64, "РїРµРЅРёСЃ"}, {14.95, "РјРѕР№,"}}},
-	{endsAt = 15.88, words = {{15.4, "Р°"}, {15.48, "Р»Р°РґРЅРѕ,"}}},
-	{endsAt = 16.7, words = {{15.9, "Сѓ"}, {15.95, "РјРµРЅСЏ"}, {16.04, "РїРµРЅРёСЃ"}, {16.3, "Сѓ"}, {16.34, "С‚РµР±СЏ"}, {16.44, "РІ"}, {16.5, "Р¶РѕРїРµ,"}}},
-	{endsAt = 17.18, words = {{16.72, "Рї*РґР°СЂСЊ,"}, {16.96, "РµР±Р°РЅС‹Р№,"}}},
-	{endsAt = 17.95, words = {{17.2, "СЂРѕС‚РѕРІС‹Р№,"}, {17.52, "РµР±Р°РЅС‹Р№"}, {17.78, "Р¶Рµ"}, {17.88, "С‚С‹,"}}},
-	{endsAt = 18.62, words = {{17.96, "Р°"}, {18.02, "Р±СЂРёРіР°РЅ"}, {18.3, "РµР±Р°РЅС‹Р№,"}}},
-	{endsAt = 19.78, words = {{18.66, "Сѓ"}, {18.7, "С‚РµР±СЏ"}, {18.74, "С†РµР»Р»СЋР»РёС‚"}, {19.04, "РЅР°"}, {19.16, "РіРѕР»РѕРІРµ,"}, {19.42, "Р»С‹СЃРёРЅР°,"}}},
-	{endsAt = 20.88, words = {{19.82, "С‚РІРѕСЏ"}, {19.92, "РµР±Р°РЅР°СЏ"}, {20.26, "СЃС‚СЂРµР»РєР°"}, {20.52, "РЅР°"}, {20.66, "РіРѕР»РѕРІРµ,"}}},
-	{endsAt = 21.78, words = {{20.9, "Р°РІР°С‚Р°СЂСЊ"}, {21.22, "РµР±Р°РЅС‹Р№,"}, {21.52, "РЅР°С…СѓР№,"}}},
-	{endsAt = 22.18, words = {{21.8, "С‚СѓРґР°-СЃСЋРґР°,"}}},
-	{endsAt = 22.96, words = {{22.2, "С‚С‹"}, {22.28, "РїСЂС‹РіР°РµС€СЊ"}, {22.52, "РїРѕ"}, {22.62, "РґР¶СѓРЅРіР»СЏР»РєСѓ,"}}},
-	{endsAt = 23.86, words = {{22.98, "РјР°С‚СЊ"}, {23.08, "С‚РІРѕСЏ"}, {23.24, "РЅР° С…СѓРµ"}, {23.5, "РјРѕС‘Рј"}, {23.62, "СЃРєР°С‡РµС‚"}}},
-	{endsAt = 24.6, words = {{23.88, "С‚СѓРґР°-СЃСЋРґР°,"}, {24.4, "Р±Р»СЏРґСЊ,"}}},
-	{endsAt = 25.82, words = {{24.62, "РѕРїСЏС‚СЊ"}, {24.7, "Р¶Рµ"}, {24.84, "СЏ"}, {24.9, "Рё"}, {24.98, "РІС‹РєРёРЅСѓР»"}, {25.26, "РµС‘"}, {25.44, "СЃ..."}}},
-	{endsAt = 26.8, words = {{25.84, "Р”Р°"}, {26.1, "Р»Р°РґРЅРѕ,"}, {26.38, "РїРѕС…..."}}},
+	{endsAt = 1, words = {{0, "Алё"}, {0.42, "ты,"}, {0.54, "п*дарь,"}, {0.8, "ебаный,"}}},
+	{endsAt = 1.88, words = {{1.02, "это"}, {1.16, "выебаный,"}, {1.5, "шнюшликий,"}}},
+	{endsAt = 2.7, words = {{1.9, "у"}, {1.95, "тебя"}, {2, "моя"}, {2.1, "слюха"}, {2.32, "с"}, {2.42, "одной"}, {2.5, "ногой"}}},
+	{endsAt = 3.6, words = {{2.72, "катается"}, {2.98, "на"}, {3.08, "стуле"}, {3.2, "инвалидом,"}}},
+	{endsAt = 4.05, words = {{3.64, "туда-сюда,"}}},
+	{endsAt = 5.04, words = {{4.08, "нахуй"}, {4.12, "по"}, {4.24, "квартире"}, {4.56, "твои"}, {4.78, "тубочки"}}},
+	{endsAt = 6.22, words = {{5.06, "подбирает"}, {5.42, "после"}, {5.6, "пуза"}, {5.86, "бати"}, {6.02, "твоего"}}},
+	{endsAt = 7.2, words = {{6.24, "ебаного"}, {6.58, "алкозажиного,"}}},
+	{endsAt = 8.28, words = {{7.22, "нахуй,"}, {7.44, "которого"}, {7.48, "пузо"}, {7.68, "слетает"}, {7.98, "до"}, {8.12, "колен,"}}},
+	{endsAt = 8.8, words = {{8.3, "это"}, {8.4, "пиздец,"}}},
+	{endsAt = 9.86, words = {{8.82, "просто"}, {8.86, "жир,"}, {9.18, "ебаный,"}, {9.54, "жир"}, {9.64, "трест,"}}},
+	{endsAt = 10.74, words = {{9.88, "нахуй,"}, {10.04, "ему"}, {10.14, "пузо"}, {10.42, "дал,"}, {10.56, "блядь,"}}},
+	{endsAt = 12.2, words = {{10.76, "это"}, {10.84, "впитала"}, {11.18, "губка,"}, {11.48, "ебаный"}, {11.78, "Спанч Боб,"}}},
+	{endsAt = 12.98, words = {{12.22, "двумя"}, {12.4, "зубами,"}, {12.8, "нахуй,"}}},
+	{endsAt = 13.52, words = {{13, "мне"}, {13.06, "в"}, {13.16, "хуй"}, {13.24, "тычет,"}}},
+	{endsAt = 14, words = {{13.54, "п*дарь,"}, {13.76, "ебаный,"}}},
+	{endsAt = 15.38, words = {{14.02, "у"}, {14.06, "него"}, {14.14, "нос"}, {14.26, "больше,"}, {14.48, "чем"}, {14.64, "пенис"}, {14.95, "мой,"}}},
+	{endsAt = 15.88, words = {{15.4, "а"}, {15.48, "ладно,"}}},
+	{endsAt = 16.7, words = {{15.9, "у"}, {15.95, "меня"}, {16.04, "пенис"}, {16.3, "у"}, {16.34, "тебя"}, {16.44, "в"}, {16.5, "жопе,"}}},
+	{endsAt = 17.18, words = {{16.72, "п*дарь,"}, {16.96, "ебаный,"}}},
+	{endsAt = 17.95, words = {{17.2, "ротовый,"}, {17.52, "ебаный"}, {17.78, "же"}, {17.88, "ты,"}}},
+	{endsAt = 18.62, words = {{17.96, "а"}, {18.02, "бриган"}, {18.3, "ебаный,"}}},
+	{endsAt = 19.78, words = {{18.66, "у"}, {18.7, "тебя"}, {18.74, "целлюлит"}, {19.04, "на"}, {19.16, "голове,"}, {19.42, "лысина,"}}},
+	{endsAt = 20.88, words = {{19.82, "твоя"}, {19.92, "ебаная"}, {20.26, "стрелка"}, {20.52, "на"}, {20.66, "голове,"}}},
+	{endsAt = 21.78, words = {{20.9, "аватарь"}, {21.22, "ебаный,"}, {21.52, "нахуй,"}}},
+	{endsAt = 22.18, words = {{21.8, "туда-сюда,"}}},
+	{endsAt = 22.96, words = {{22.2, "ты"}, {22.28, "прыгаешь"}, {22.52, "по"}, {22.62, "джунглялку,"}}},
+	{endsAt = 23.86, words = {{22.98, "мать"}, {23.08, "твоя"}, {23.24, "на хуе"}, {23.5, "моём"}, {23.62, "скачет"}}},
+	{endsAt = 24.6, words = {{23.88, "туда-сюда,"}, {24.4, "блядь,"}}},
+	{endsAt = 25.82, words = {{24.62, "опять"}, {24.7, "же"}, {24.84, "я"}, {24.9, "и"}, {24.98, "выкинул"}, {25.26, "её"}, {25.44, "с..."}}},
+	{endsAt = 26.8, words = {{25.84, "Да"}, {26.1, "ладно,"}, {26.38, "пох..."}}},
 }
 
 PulseApplication.Trolly.televisionLyrics = {
-	{endsAt = 3.5, words = {{2.2, "РЇ"}, {2.6, "Р¶РёСЂРЅРµРµ!"}}},
-	{endsAt = 5.15, words = {{3.92, "РЇ"}, {4.12, "С‚СЏР¶РµР»РµРµ!"}}},
-	{endsAt = 6.3, words = {{5.64, "РЇ"}, {5.86, "Р»СѓС‡С€Рµ!"}}},
-	{endsAt = 8.05, words = {{7, "РЇ"}, {7.18, "Р»СѓС‡С€Рµ"}, {7.5, "РІР°СЃ!"}}},
-	{endsAt = 10.45, words = {{8.96, "РќР°СЃС‚РѕСЏС‰РёР№"}, {9.54, "С‚С‘РјРЅС‹Р№"}, {10, "РґСЂСѓРЅ!"}}},
-	{endsAt = 13.7, words = {{12.78, "Р­С‚Рѕ"}, {13.24, "СЏ!"}}},
-	{who = "s", endsAt = 16.3, words = {{14.2, "Р”Р°РІР°Р№,"}, {14.9, "С€Рѕ"}, {15.12, "РЅР°С…СѓР№!"}}},
-	{who = "s", endsAt = 18.4, words = {{17.98, "РќСѓ!"}}},
-	{who = "s", endsAt = 22.15, words = {{20.08, "РўС‹"}, {20.3, "РЅР°"}, {20.42, "РєРѕРіРѕ,"}, {20.88, "СЃСѓРєР°,"}, {21.06, "С…Р»РµР±"}, {21.3, "РєСЂРѕС€РёС€СЊ,"}, {21.88, "РЅР°С…СѓР№!"}}},
-	{who = "s", endsAt = 23.24, words = {{22.2, "РўС‹"}, {22.3, "С‡РјРѕ"}, {22.48, "С‘Р±Р°РЅРѕРµ!"}}},
-	{who = "s", endsAt = 25.2, words = {{24.3, "Р‘Р»СЏ,"}, {24.62, "РґР°"}, {24.72, "РµР±Р°С‚СЊ!"}}},
-	{who = "s", endsAt = 27.1, words = {{25.96, "РЇ,"}, {26.26, "СЏ"}, {26.44, "РёвЂ¦"}, {26.94, "РґР°."}}},
-	{who = "s", endsAt = 28.82, words = {{27.12, "РЇ"}, {27.44, "Р±С‹вЂ¦"}, {27.68, "СЏ"}, {27.86, "Р±С‹вЂ¦"}, {28.46, "РїСЂРѕСЃС‚Рѕ,"}, {28.7, "РїСЂРѕСЃС‚Рѕ,"}}},
-	{who = "s", endsAt = 32.58, words = {{28.84, "СЏ"}, {28.92, "Р±С‹"}, {29.12, "РїСЂРѕСЃС‚Рѕ"}, {29.68, "РЅР°С…СѓР№"}, {30.18, "С‚СѓС‚,"}, {30.46, "Р±Р»СЏС‚СЊ,"}, {31.14, "Р·Р°СЂСѓР±РёР»"}, {31.76, "Р±С‹"}, {31.9, "РЅР°С…СѓР№!"}}},
-	{who = "s", endsAt = 33.95, words = {{33.28, "РџРёР·РґРµС†!"}}},
-	{endsAt = 38.2, words = {{36.2, "РРґРё"}, {36.42, "РЅР°С…СѓР№"}, {36.72, "РѕС‚СЃСЋРґР°,"}, {37, "Р¶РёРІРѕС‚РЅРѕРµ,"}, {37.62, "РµР±Р°РЅРѕРµ!"}}},
-	{who = "s", endsAt = 38.4, words = {{38.2, "Р”Р°?"}}},
-	{endsAt = 40.35, words = {{38.72, "Р”Р°,"}, {39.18, "РёРґРё"}, {39.46, "РЅР°С…СѓР№"}, {39.72, "РѕС‚СЃСЋРґР°!"}}},
-	{endsAt = 43.95, words = {{41.4, "РРґРё"}, {41.48, "РёР·"}, {41.58, "РјРѕРµР№"}, {41.7, "РєРІР°СЂС‚РёСЂС‹,"}, {42.4, "РЅР°С…СѓР№"}, {42.54, "РѕС‚СЃСЋРґР°,"}, {43.02, "Р¶РёРІРѕС‚РЅРѕРµ,"}, {43.4, "РµР±Р°РЅРѕРµ!"}}},
+	{endsAt = 3.5, words = {{2.2, "Я"}, {2.6, "жирнее!"}}},
+	{endsAt = 5.15, words = {{3.92, "Я"}, {4.12, "тяжелее!"}}},
+	{endsAt = 6.3, words = {{5.64, "Я"}, {5.86, "лучше!"}}},
+	{endsAt = 8.05, words = {{7, "Я"}, {7.18, "лучше"}, {7.5, "вас!"}}},
+	{endsAt = 10.45, words = {{8.96, "Настоящий"}, {9.54, "тёмный"}, {10, "друн!"}}},
+	{endsAt = 13.7, words = {{12.78, "Это"}, {13.24, "я!"}}},
+	{who = "s", endsAt = 16.3, words = {{14.2, "Давай,"}, {14.9, "шо"}, {15.12, "нахуй!"}}},
+	{who = "s", endsAt = 18.4, words = {{17.98, "Ну!"}}},
+	{who = "s", endsAt = 22.15, words = {{20.08, "Ты"}, {20.3, "на"}, {20.42, "кого,"}, {20.88, "сука,"}, {21.06, "хлеб"}, {21.3, "крошишь,"}, {21.88, "нахуй!"}}},
+	{who = "s", endsAt = 23.24, words = {{22.2, "Ты"}, {22.3, "чмо"}, {22.48, "ёбаное!"}}},
+	{who = "s", endsAt = 25.2, words = {{24.3, "Бля,"}, {24.62, "да"}, {24.72, "ебать!"}}},
+	{who = "s", endsAt = 27.1, words = {{25.96, "Я,"}, {26.26, "я"}, {26.44, "и…"}, {26.94, "да."}}},
+	{who = "s", endsAt = 28.82, words = {{27.12, "Я"}, {27.44, "бы…"}, {27.68, "я"}, {27.86, "бы…"}, {28.46, "просто,"}, {28.7, "просто,"}}},
+	{who = "s", endsAt = 32.58, words = {{28.84, "я"}, {28.92, "бы"}, {29.12, "просто"}, {29.68, "нахуй"}, {30.18, "тут,"}, {30.46, "блять,"}, {31.14, "зарубил"}, {31.76, "бы"}, {31.9, "нахуй!"}}},
+	{who = "s", endsAt = 33.95, words = {{33.28, "Пиздец!"}}},
+	{endsAt = 38.2, words = {{36.2, "Иди"}, {36.42, "нахуй"}, {36.72, "отсюда,"}, {37, "животное,"}, {37.62, "ебаное!"}}},
+	{who = "s", endsAt = 38.4, words = {{38.2, "Да?"}}},
+	{endsAt = 40.35, words = {{38.72, "Да,"}, {39.18, "иди"}, {39.46, "нахуй"}, {39.72, "отсюда!"}}},
+	{endsAt = 43.95, words = {{41.4, "Иди"}, {41.48, "из"}, {41.58, "моей"}, {41.7, "квартиры,"}, {42.4, "нахуй"}, {42.54, "отсюда,"}, {43.02, "животное,"}, {43.4, "ебаное!"}}},
 }
 
 PulseApplication.Trolly.danceClips = {
@@ -49473,7 +50382,7 @@ function PulseApplication.Trolly.televisionSurfaces(state, television, parts)
 		Size = environment.UDim2.fromOffset(14, 14), ZIndex = 5}, badge)
 	rounded(dot, 7)
 	create(state, "TextLabel", {BackgroundTransparency = 1, Position = environment.UDim2.fromOffset(36, 0),
-		Size = environment.UDim2.new(1, -40, 1, 0), Text = "Р­Р¤РР ", TextColor3 = environment.Color3.new(1, 1, 1),
+		Size = environment.UDim2.new(1, -40, 1, 0), Text = "ЭФИР", TextColor3 = environment.Color3.new(1, 1, 1),
 		TextSize = 25, Font = font, TextXAlignment = environment.Enum.TextXAlignment.Left, ZIndex = 5}, badge)
 	local channel = create(state, "TextLabel", {BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(1, 0),
 		Position = environment.UDim2.new(1, -24, 0, 18), Size = environment.UDim2.fromOffset(200, 40), Text = "PULSE TV",
@@ -51321,16 +52230,16 @@ end
 PulseApplication.Trolly.cutscene = {
 	length = 23.95, period = 0.47619047619047616, phase = 0.055,
 	lines = {
-		{who = "t", endsAt = 5.75, words = {{1.38, "РҐРµР№,"}, {2.68, "РїСЂРёРІРµС‚,"}, {3.78, "СЏ"}, {4, "Р’РµСЂРёС‚Рё,"}}},
-		{who = "t", endsAt = 8.3, words = {{5.98, "С‚РІРѕР№"}, {6.34, "РµР±Р°РЅСѓС‚С‹Р№", true}, {7.5, "РґСЂСѓРі."}}},
-		{who = "m", endsAt = 9.5, words = {{8.38, "РџРёР·РґРµС†,", true}, {9.14, "Р±Р»СЏС‚СЊ.", true}}},
-		{who = "t", endsAt = 12.42, words = {{9.6, "РћС‚РІРµС‚"}, {10, "РЅР°"}, {10.34, "Р»СЋР±РѕР№"}, {10.98, "РІРѕРїСЂРѕСЃ"}, {11.62, "СЏ"}, {11.98, "РґР°Рј."}}},
-		{who = "m", endsAt = 13.55, words = {{12.46, "РќРёС…СѓСЏ.", true}}},
-		{who = "t", endsAt = 15.9, words = {{13.68, "Р—Р°РґР°РІР°Р№"}, {14.56, "СЃРєРѕСЂРµРµ."}}},
-		{who = "m", endsAt = 17.55, words = {{16.12, "РћРєРµР№..."}}},
-		{who = "m", endsAt = 19.95, words = {{17.7, "Р“РґРµ"}, {18.04, "СЃС‚РѕР»РёС†Р°"}, {18.68, "Р¤СЂР°РЅС†РёРё?"}}},
-		{who = "t", endsAt = 22.2, wobble = true, words = {{20.2, "РЈРё-"}, {20.88, "РІРё-"}, {21.12, "РІРё-"}, {21.5, "РІРё..."}}},
-		{who = "t", endsAt = 23.95, words = {{22.28, "РќР°С…СѓР№", true}, {22.86, "РёРґРё.", true}}},
+		{who = "t", endsAt = 5.75, words = {{1.38, "Хей,"}, {2.68, "привет,"}, {3.78, "я"}, {4, "Верити,"}}},
+		{who = "t", endsAt = 8.3, words = {{5.98, "твой"}, {6.34, "ебанутый", true}, {7.5, "друг."}}},
+		{who = "m", endsAt = 9.5, words = {{8.38, "Пиздец,", true}, {9.14, "блять.", true}}},
+		{who = "t", endsAt = 12.42, words = {{9.6, "Ответ"}, {10, "на"}, {10.34, "любой"}, {10.98, "вопрос"}, {11.62, "я"}, {11.98, "дам."}}},
+		{who = "m", endsAt = 13.55, words = {{12.46, "Нихуя.", true}}},
+		{who = "t", endsAt = 15.9, words = {{13.68, "Задавай"}, {14.56, "скорее."}}},
+		{who = "m", endsAt = 17.55, words = {{16.12, "Окей..."}}},
+		{who = "m", endsAt = 19.95, words = {{17.7, "Где"}, {18.04, "столица"}, {18.68, "Франции?"}}},
+		{who = "t", endsAt = 22.2, wobble = true, words = {{20.2, "Уи-"}, {20.88, "ви-"}, {21.12, "ви-"}, {21.5, "ви..."}}},
+		{who = "t", endsAt = 23.95, words = {{22.28, "Нахуй", true}, {22.86, "иди.", true}}},
 	},
 	shots = {{0, "wide"}, {1.3, "tOTS"}, {5.9, "tClose"}, {8.33, "mClose", 0.16},
 		{9.55, "tLow"}, {12.42, "mPunch"}, {13.62, "tOTS2", 0.16}, {16.05, "mOTS", 0.18},
@@ -52126,7 +53035,7 @@ function PulseApplication.Trolly.open(state)
 		PulseApplication.Trolly.create(state, "UIListLayout", {SortOrder = environment.Enum.SortOrder.LayoutOrder,
 			Padding = environment.UDim.new(0, 10), VerticalAlignment = environment.Enum.VerticalAlignment.Bottom}, left)
 		PulseApplication.Trolly.create(state, "TextLabel", {Name = "Name", Size = environment.UDim2.new(1, 0, 0, 38),
-			BackgroundTransparency = 1, Text = "Trolly    рџЋѓ " .. context.translation.tr("GUIDE") .. "  В·  PULSE HUB",
+			BackgroundTransparency = 1, Text = "Trolly    🎃 " .. context.translation.tr("GUIDE") .. "  ·  PULSE HUB",
 			TextColor3 = environment.Color3.new(1, 1, 1), TextSize = 30, Font = environment.Enum.Font.GothamBold,
 			TextXAlignment = environment.Enum.TextXAlignment.Left, LayoutOrder = 1}, left)
 		PulseApplication.Trolly.create(state, "Frame", {Name = "Line", Size = environment.UDim2.fromOffset(72, 3),
@@ -52177,7 +53086,7 @@ function PulseApplication.Trolly.createHud(state)
 	local bubble = PulseApplication.Trolly.create(state, "TextLabel", {Name = "Bubble", AnchorPoint = environment.Vector2.new(0.5, 1),
 		Position = environment.UDim2.new(0.5, 0, 1, -48), Size = environment.UDim2.fromOffset(44, 28),
 		BackgroundColor3 = environment.Color3.fromRGB(217, 54, 69), BorderSizePixel = 0, Visible = false,
-		Font = environment.Enum.Font.GothamBold, TextSize = 20, Text = "вЂўвЂўвЂў", TextColor3 = environment.Color3.new(1, 1, 1)}, tag)
+		Font = environment.Enum.Font.GothamBold, TextSize = 20, Text = "•••", TextColor3 = environment.Color3.new(1, 1, 1)}, tag)
 	PulseApplication.Trolly.create(state, "UICorner", {CornerRadius = environment.UDim.new(0, 14)}, bubble)
 	local lyric = PulseApplication.Trolly.create(state, "TextLabel", {Name = "Lyr", AnchorPoint = environment.Vector2.new(0.5, 1),
 		Position = environment.UDim2.new(0.5, 0, 1, -46), Size = environment.UDim2.fromOffset(640, 30),
@@ -52242,7 +53151,7 @@ function PulseApplication.Trolly.hudStep(state)
 	if state.tag.Visible then
 		state.tag.Position = environment.UDim2.fromOffset(math.floor(point.X + 0.5), math.floor(point.Y + 0.5))
 		state.tagScale.Scale = math.clamp(16 / math.max(distance, 1), 0.7, 1.15) * hudScale
-		state.tagSubtitle.Text = "рџЋѓ " .. context.translation.tr("GUIDE") .. "  В·  PULSE HUB"
+		state.tagSubtitle.Text = "🎃 " .. context.translation.tr("GUIDE") .. "  ·  PULSE HUB"
 		local playerRoot = PulseApplication.Trolly.playerRoot(state)
 		state.bubble.Visible = not state.dance and playerRoot ~= nil and (playerRoot.Position - state.root.Position).Magnitude < 20
 		state.bubble.Position = environment.UDim2.new(0.5, 0, 1, math.floor(-48 + math.sin(now * 2.6) * 3 + 0.5))
@@ -52430,7 +53339,7 @@ function PulseApplication.installAppearance(context)
 	refs.sidebarWidth = add(interface, "Slider", {Text = "Sidebar width", Min = 188, Max = 340, Decimals = 0,
 		Default = window.ExpandedWidth, Suffix = " px", Callback = function() end, Released = function(value) window:SetSidebarWidth(value) end})
 	window.OnSidebarWidth = function(value) if refs.sidebarWidth then refs.sidebarWidth:SetSilent(value) end end
-	refs.density = add(interface, "Dropdown", {Text = "Sidebar density", Options = nova.WindowClass.Densities,
+	refs.density = add(interface, "Dropdown", {Text = "Sidebar density", MinWidth = 110, Options = nova.WindowClass.Densities,
 		Default = window.Density, Callback = function(value) window:SetDensity(value) end})
 	refs.compact = add(interface, "Toggle", {Text = "Compact sidebar", Default = window.SidebarCollapsed == true,
 		Callback = function(value) window:SetSidebarCollapsed(value) end})
@@ -52440,10 +53349,10 @@ function PulseApplication.installAppearance(context)
 	window.OnGroupLabels = function(value) if refs.groupLabels then refs.groupLabels:SetSilent(value) end end
 
 	local theme = section("Theme", "palette")
-	refs.halloween = add(theme, "Toggle", {Text = "Halloween theme", Default = window:IsHalloween(), Callback = function(value)
-		if value ~= window:IsHalloween() then window:SetHalloween(value) end
+	refs.newYear = add(theme, "Toggle", {Text = "New Year theme", Default = window:IsNewYear(), Callback = function(value)
+		if value ~= window:IsNewYear() then window:SetNewYear(value) end
 	end})
-	local presets = {"Crimson", "Ember", "Gold", "Mint", "Ocean", "Violet", "Rose", "Ice"}
+	local presets = {"Ruby", "Crimson", "Ember", "Gold", "Mint", "Ocean", "Violet", "Rose", "Ice"}
 	for name in pairs(nova.Theme.Presets or {}) do if not table.find(presets, name) then table.insert(presets, name) end end
 	local function selectedPreset()
 		local selected
@@ -52471,22 +53380,39 @@ function PulseApplication.installAppearance(context)
 		end})
 	local bases = {}
 	for _, base in ipairs(nova.Theme.Bases) do table.insert(bases, base[1]) end
-	refs.base = add(theme, "Dropdown", {Text = "Base theme", Options = bases, Default = nova.Theme.base, Callback = function(value)
+	refs.base = add(theme, "Dropdown", {Text = "Base theme", MinWidth = 126, Options = bases, Default = nova.Theme.base, Callback = function(value)
 		window:SetBase(value)
 		if refs.panel then refs.panel:SetSilent(nova.Theme.tokens.Background) end
-		if refs.halloween then refs.halloween:SetSilent(window:IsHalloween()) end
+		if refs.newYear then refs.newYear:SetSilent(window:IsNewYear()) end
 	end})
 	refs.panel = add(theme, "Colorpicker", {Text = "Panel color", Alpha = false, Default = nova.Theme.tokens.Background, Callback = function(value)
 		window:SetPanelColor(value)
 		if refs.base then refs.base:SetSilent("Custom") end
+		if refs.newYear then refs.newYear:SetSilent(window:IsNewYear()) end
 	end})
 	refs.cards = add(theme, "Dropdown", {Text = "Card style", Options = nova.WindowClass.CardStyles, Default = window.CardStyle,
 		Callback = function(value) window:SetCardStyle(value) end})
-	refs.background = add(theme, "Dropdown", {Text = "Background", Options = nova.WindowClass.BackgroundStyles, Default = window.BgStyle,
+	refs.background = add(theme, "Dropdown", {Text = "Background", MinWidth = 126, Options = nova.WindowClass.BackgroundStyles, Default = window.BgStyle,
 		Callback = function(value)
 			window:SetBackground(value)
-			if refs.halloween then refs.halloween:SetSilent(window:IsHalloween()) end
+			if refs.newYear then refs.newYear:SetSilent(window:IsNewYear()) end
 		end})
+	-- Translate the display labels without changing the saved values.
+	local function refreshAppearanceLabels()
+		local function items(names)
+			local result = {}
+			for index, name in ipairs(names) do
+				result[index] = {code = name, label = translation.tr(name)}
+			end
+			return result
+		end
+		refs.base:SetOptions(items(bases))
+		refs.background:SetOptions(items(nova.WindowClass.BackgroundStyles))
+		refs.palette:SetOptions(items(presets))
+		refs.density:SetOptions(items(nova.WindowClass.Densities))
+	end
+	table.insert(translation.onChange, refreshAppearanceLabels)
+	refreshAppearanceLabels()
 	refs.backgroundIntensity = add(theme, "Slider", {Text = "Background intensity", Min = 0, Max = 1.5, Decimals = 2,
 		Default = window.BgIntensity, Callback = function(value) window:SetBackgroundIntensity(value) end})
 	refs.blur = add(theme, "Toggle", {Text = "Blur behind menu", Default = window.BlurEnabled, Callback = function(value) window:SetBlur(value) end})
@@ -52502,8 +53428,8 @@ function PulseApplication.installAppearance(context)
 		local values = {scale = window.UserScale, autofit = window.AutoFit, radius = tonumber(window.State.get("radius", 1)) or 1,
 			textScale = tonumber(window.State.get("textScale", 1)) or 1, font = nova.Font.name, opacity = window.Opacity,
 			sidebarWidth = window.ExpandedWidth, density = window.Density, compact = window.SidebarCollapsed == true,
-			groupLabels = window.GroupLabels ~= false, halloween = window:IsHalloween(), accent = nova.Theme.tokens.Accent,
-			base = nova.Theme.base, panel = nova.Theme.tokens.Background, cards = window.CardStyle, background = window.BgStyle,
+			groupLabels = window.GroupLabels ~= false, newYear = window:IsNewYear(), accent = nova.Theme.tokens.Accent,
+			base = nova.Theme.base, panel = window.PanelColor or nova.Theme.tokens.Background, cards = window.CardStyle, background = window.BgStyle,
 			backgroundIntensity = window.BgIntensity, blur = window.BlurEnabled, motion = nova.Motion.enabled,
 			sounds = nova.Sound.enabled, volume = nova.Sound.volume, tips = window.TooltipsOn, launcher = window.LauncherOn}
 		for name, value in pairs(values) do
@@ -52552,7 +53478,7 @@ function PulseApplication.installMenu(context)
 		Default = window.State.get("keybindList", window.IsTouch == true) == true,
 		Callback = function(value) pcall(window.SetKeybindList, window, value) end})
 	section:Dropdown({Text = "Language", NoSave = true, Default = settings.ui.lang or "en",
-		Options = {{code = "en", label = "English"}, {code = "ru", label = "Р СѓСЃСЃРєРёР№"}}, Callback = function(language)
+		Options = {{code = "en", label = "English"}, {code = "ru", label = "Русский"}}, Callback = function(language)
 			settings.ui.lang = language
 			translation.setLang(language)
 			for _, callback in ipairs(globals.__pulseNovaLangHooks or {}) do pcall(callback) end
@@ -52578,14 +53504,14 @@ function PulseApplication.installGeneral(context)
 	context.section:Slider({Text = "Screen Stretch", Min = 0, Max = 100,
 		Default = math.floor((context.defaults.ui.stretch or 0) + 0.5), Decimals = 0, Suffix = "%",
 		Callback = function(value) settings.ui.stretch = value end})
-	context.section:Toggle({Text = "Trolly NPC", Default = type(context.defaults.npc) ~= "table" or context.defaults.npc.on ~= false,
+	context.section:Toggle({Text = "Trolly NPC", Default = false,
 		Callback = function(enabled)
 			if type(settings.npc) ~= "table" then settings.npc = {} end
 			settings.npc.on = enabled
 			local npc = environment.getgenv().__pulseNpc
 			if npc then npc.setOn(enabled) end
 		end})
-	context.section:Toggle({Text = "Trolly Dances", Default = type(context.defaults.npc) ~= "table" or context.defaults.npc.dances ~= false,
+	context.section:Toggle({Text = "Trolly Dances", Default = false,
 		Callback = function(enabled)
 			if type(settings.npc) ~= "table" then settings.npc = {} end
 			settings.npc.dances = enabled
@@ -52620,8 +53546,17 @@ function PulseApplication.installGeneral(context)
 end
 
 function PulseApplication.start(host, game, parent)
-	local environment, diagnostics = OfflineEnvironment.create(host, game)
 	local hostGlobal = type(host.getgenv) == "function" and host.getgenv() or host
+	if type(hostGlobal.PulseOfflineEnvironment) == "table" then
+		pcall(function()
+			local prev = hostGlobal.PulseOfflineEnvironment.getgenv()
+			if prev and prev.__pulseMM2Nova and prev.__pulseMM2Nova.Destroy then
+				prev.__pulseMM2Nova:Destroy()
+			end
+		end)
+		hostGlobal.PulseOfflineEnvironment = nil
+	end
+	local environment, diagnostics = OfflineEnvironment.create(host, game)
 	hostGlobal.PulseOfflineDiagnostics = diagnostics
 	hostGlobal.PulseOfflineEnvironment = environment
 	local ok, application = xpcall(function()
@@ -52839,6 +53774,8 @@ function PulseApplication.create(environment, parent, versions)
 		runService = runService, connect = connect, isAlive = function() return not window.Destroyed end}
 	local _, _, farmApi, stopFarm = FarmRuntime.install(farmContext)
 	FarmRuntime.controls(farmContext, farmApi)
+	local eventFarm, stopEventFarm = EventFarm.install(farmContext)
+	EventFarm.controls(farmContext, eventFarm)
 	local roleFarm, stopRoleFarm = RoleFarm.install(farmContext)
 	RoleFarm.controls(farmContext, roleFarm)
 	local boxes, stopBoxes = BoxFarm.install(farmContext)
@@ -52924,6 +53861,7 @@ function PulseApplication.create(environment, parent, versions)
 		pcall(context.stopTrolly)
 		pcall(aim.stop)
 		pcall(stopFarm)
+		pcall(stopEventFarm)
 		pcall(context.stopFarmWebhook)
 		pcall(stopRoleFarm)
 		pcall(stopBoxes)
