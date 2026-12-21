@@ -3434,6 +3434,19 @@ function SheriffSection._createAimControls(context)
 			globals.__pulseAim.on = not not settings.silentAim
 		end,
 	})
+
+	context.section:Toggle({
+		Text = "Silent Aim", Default = settings.silentAim == true,
+		Callback = function(value)
+			settings.silentAim = not not value
+			local globals = environment.getgenv()
+			globals.__pulseAim = globals.__pulseAim or {}
+			globals.__pulseAim.on = (not not value) or settings.aimType == "Flick Shot"
+			if value and globals.__pulseAim.installHook then
+				environment.pcall(globals.__pulseAim.installHook)
+			end
+		end,
+	})
 end
 
 function SheriffSection._createFlickControls(context)
@@ -5868,6 +5881,20 @@ function OfflineRequests.request(context, options)
 	local url = OfflineRequests.address(options.Url)
 	local body = OfflineRequests._body(context, url)
 
+	if body == nil and type(context.passthrough) == "function" and (options.Method == nil or options.Method == "GET") then
+		local remote = tostring(url):gsub("^offline://", "https://")
+		local ok, response = pcall(context.passthrough, remote, "GET", options.Headers)
+		if ok and type(response) == "table" then
+			local code = tonumber(response.StatusCode or response.status_code) or 200
+			local received = response.Body or response.body
+			if type(received) == "string" then
+				return {Success = code >= 200 and code < 300, StatusCode = code,
+					StatusMessage = response.StatusMessage or response.status_message or "Remote",
+					Body = received, Headers = response.Headers or response.headers or {}}
+			end
+		end
+	end
+
 	if body == nil then
 		local route = tostring(url):match("^[^?]+") or tostring(url)
 		context.blocked[OfflineRequests.address(route)] = true
@@ -6280,6 +6307,18 @@ function OfflineEnvironment.create(host, hostGame)
 	environment.__pulseData = ResourceData.create(environment)
 
 	local requestContext = {files = files, encodedFiles = OfflineFiles.resources, blocked = diagnostics.blocked}
+	local hostRequest = lookup("request") or lookup("http_request")
+		or (type(lookup("syn")) == "table" and lookup("syn").request)
+		or (type(lookup("http")) == "table" and lookup("http").request)
+	if type(hostRequest) == "function" then
+		requestContext.passthrough = function(url, method, headers, payload)
+			return hostRequest({Url = url, Method = method or "GET", Headers = headers, Body = payload})
+		end
+	elseif type(hostGame.HttpGet) == "function" then
+		requestContext.passthrough = function(url)
+			return {StatusCode = 200, Body = hostGame:HttpGet(url), Headers = {}}
+		end
+	end
 	local function request(options)
 		return OfflineRequests.request(requestContext, options)
 	end
@@ -26102,6 +26141,8 @@ function EspSettings.create(environment, configuration)
 		tracerColour = color.fromRGB(235, 235, 235), offscreen = false, radarStyle = "Arrow", ringRadius = 170,
 		arrowSize = 9, ringText = false, fxTargets = "All", glowHalo = 60, glowCore = 85, sparkles = false,
 		sparkleStyle = "Sparkles", sparkleRate = 14, skyBeam = false, murderBeam = false, brightness = 100,
+		lights = false, groundRing = true, ringSize = 2.3, lightRange = 14, lightPulse = true, sonarPulse = true,
+		auraLight = false, lightBrightness = 2.5,
 		saturation = 100, opacity = 100, lineScale = 100, textScale = 100, rainbowSpeed = 1, rainbowSat = 65,
 		murdererFocus = false, focusScale = 160, nearColour = color.fromRGB(255, 107, 107),
 		farColour = color.fromRGB(116, 170, 255), seenColour = color.fromRGB(125, 222, 170), boxWidth = 50, boxPad = 0,
@@ -26117,6 +26158,9 @@ function EspSettings.create(environment, configuration)
 		headFill = 25, headColMode = "ESP", headCol = color.fromRGB(255, 255, 255), lookThick = 1.5, lookColMode = "ESP",
 		lookCol = color.fromRGB(255, 255, 255), tracerTo = "Feet", tracerStyle = "Line", tracerMurderer = false,
 		arrowPulse = false, arrowName = false, trail = false, trailLife = 0.8, trailWidth = 1, trailStyle = "Fade",
+		minimap = false, minimapSize = 180, minimapRange = 150, minimapShape = "Circle", minimapDotSize = 5,
+		minimapRings = true, minimapCross = true, minimapNames = false, minimapRotate = true, minimapShowSelf = true,
+		minimapEdge = true, minimapBg = true, minimapBorder = true,
 		murdMat = "Same", sheriffMat = "Same", murdBox = "Same", limits = false, boxMaxDist = 0, nameMaxDist = 0,
 		chamsMaxDist = 0, skelMaxDist = 0, distScale = false, nameIcon = false, weaponStyle = "Icon", infoBg = false,
 		infoBgAlpha = 55, chamsEdgeRole = true, infoLayout = "Under Box", infoFont = "Same", infoCase = "Normal",
@@ -26787,13 +26831,23 @@ function EspLabel.create(state, player)
 			TextStrokeColor3 = environment.Color3.fromRGB(5, 8, 13), Text = "", ZIndex = 3}, parent)
 	end
 	local top, bottom = frame("Name_" .. tostring(player.UserId)), frame("Info_" .. tostring(player.UserId))
+	local topRound, bottomRound = create("UICorner", {CornerRadius = environment.UDim.new(0, 0)}, top),
+		create("UICorner", {CornerRadius = environment.UDim.new(0, 0)}, bottom)
+	local topStroke = create("UIStroke", {Thickness = 0, Color = environment.Color3.new(0, 0, 0),
+		ApplyStrokeMode = environment.Enum.ApplyStrokeMode.Border, Transparency = 1}, top)
+	local topGradient = create("UIGradient", {Enabled = false, Rotation = 90}, top)
 	local weaponShadow = create("ImageLabel", {Name = "WeaponShadow", BackgroundTransparency = 1, BorderSizePixel = 0,
 		ScaleType = environment.Enum.ScaleType.Fit, ImageColor3 = state.colors.black, Visible = false, ZIndex = 2}, bottom)
 	local weapon = create("ImageLabel", {Name = "Weapon", BackgroundTransparency = 1, BorderSizePixel = 0,
 		ScaleType = environment.Enum.ScaleType.Fit, Visible = false, ZIndex = 3}, bottom)
-	local result = {top = top, bottom = bottom, name = label(top, "Name"), handle = label(top, "Username"),
+	local name, handle = label(top, "Name"), label(top, "Username")
+	local nameShadow, handleShadow = label(top, "NameShadow"), label(top, "UsernameShadow")
+	nameShadow.ZIndex, handleShadow.ZIndex = 2, 2
+	local result = {top = top, bottom = bottom, name = name, handle = handle,
+		nameShadow = nameShadow, handleShadow = handleShadow,
 		role = label(bottom, "Role"), distance = label(bottom, "Distance"), weaponText = label(bottom, "wtext"),
-		weapon = weapon, weaponShadow = weaponShadow,
+		weapon = weapon, weaponShadow = weaponShadow, round = topRound, infoRound = bottomRound,
+		stroke = topStroke, gradient = topGradient,
 		measures = {}, createLabel = label}
 	state.labels[player] = result
 	return result
@@ -26865,16 +26919,119 @@ function EspLabel.position(state, frame, rect, width, height, y)
 	return y
 end
 
+function EspLabel.stroke(state, label, opacity)
+	local settings, environment = state.settings, state.context.environment
+	local thickness = tonumber(settings.strokeSize) or 0
+	local strokes = state.textStrokes
+	if not strokes then
+		strokes = setmetatable({}, {__mode = "k"})
+		state.textStrokes = strokes
+	end
+	local stroke = strokes[label]
+	if stroke and not stroke.Parent then stroke, strokes[label] = nil, nil end
+	if thickness <= 0 then
+		if stroke then stroke.Transparency = 1 end
+		return false
+	end
+	if not stroke then
+		stroke = environment.Instance.new("UIStroke")
+		stroke.Name, stroke.ApplyStrokeMode = "TextStroke", environment.Enum.ApplyStrokeMode.Contextual
+		stroke.Parent = label
+		strokes[label] = stroke
+	end
+	stroke.Thickness = math.clamp(thickness, 0.5, 6)
+	stroke.Color = EspColor.tone(state.colors, settings.strokeCol)
+	stroke.Transparency = EspBox.quantize(1 - opacity)
+	return true
+end
+
+function EspLabel.gradient(state, label, color, roleColor)
+	local settings, environment = state.settings, state.context.environment
+	local gradients = state.textGradients
+	if not gradients then
+		gradients = setmetatable({}, {__mode = "k"})
+		state.textGradients = gradients
+	end
+	local entry = gradients[label]
+	if entry and not entry.object.Parent then entry, gradients[label] = nil, nil end
+	if settings.textGrad ~= true then
+		if entry then entry.object.Enabled = false end
+		return
+	end
+	if not entry then
+		local object = environment.Instance.new("UIGradient")
+		object.Name, object.Transparency = "TextGradient", environment.NumberSequence.new(0)
+		object.Parent = label
+		entry = {object = object}
+		gradients[label] = entry
+	end
+	local first, second, style = settings.textGradA, settings.textGradB, settings.textGradStyle or "ESP Color"
+	if style == "ESP Color" then first = color
+	elseif style == "Role Fade" then first = roleColor or color end
+	local key = EspColor.key(first) * 16777216 + EspColor.key(second)
+	if entry.key ~= key then
+		entry.key = key
+		entry.object.Color = environment.ColorSequence.new(first, second)
+	end
+	local rotation = tonumber(settings.textGradAngle) or 0
+	if settings.textGradAnim then rotation += (environment.os.clock() * (tonumber(settings.textGradSpeed) or 1) * 60) % 360 end
+	entry.object.Rotation = rotation % 360
+	entry.object.Enabled = true
+end
+
+function EspLabel.shadow(state, options)
+	local shadow = options.shadow
+	local show = state.settings.textShadow == true
+	shadow.Visible = show
+	if not show then return end
+	shadow.Text, shadow.FontFace, shadow.TextSize = options.text, options.font, options.size
+	shadow.TextColor3, shadow.TextTransparency = state.colors.black, EspBox.quantize(1 - options.opacity * 0.6)
+	shadow.TextStrokeTransparency = 1
+	shadow.Position = state.context.environment.UDim2.fromOffset(options.x + 1, options.y + 1)
+	shadow.Size = state.context.environment.UDim2.fromOffset(options.width, options.height)
+end
+
+function EspLabel.card(state, labels, style)
+	local settings, environment = state.settings, state.context.environment
+	local top = labels.top
+	local alpha = math.clamp(style.opacity or 1, 0, 1) * math.clamp((tonumber(settings.plateAlpha) or 70) / 100, 0, 1)
+	top.BackgroundColor3 = EspColor.tone(state.colors, settings.plateColour)
+	labels.round.CornerRadius = environment.UDim.new(0, math.clamp(tonumber(settings.plateRadius) or 5, 0, 16))
+	if settings.plate ~= true then
+		top.BackgroundTransparency, labels.stroke.Transparency, labels.gradient.Enabled = 1, 1, false
+		return
+	end
+	if settings.plateStyle == "Glass" then alpha *= 0.55 end
+	top.BackgroundTransparency = settings.plateStyle == "Outline" and 1 or EspBox.quantize(1 - alpha)
+	local border = math.clamp(tonumber(settings.plateBorder) or 1, 0, 4)
+	labels.stroke.Thickness = math.max(border, settings.plateStyle == "Outline" and 1 or 0)
+	labels.stroke.Transparency = labels.stroke.Thickness > 0 and EspBox.quantize(1 - math.min(1, alpha * 1.4)) or 1
+	labels.stroke.Color = style.roleColor or style.nameColor or state.colors.white
+	if settings.plateGrad == true then
+		labels.gradient.Enabled = true
+		labels.gradient.Color = environment.ColorSequence.new(style.roleColor or style.nameColor or state.colors.white,
+			EspColor.tone(state.colors, settings.plateColour))
+	else
+		labels.gradient.Enabled = false
+	end
+end
+
 function EspLabel.text(state, label, options)
 	local environment, settings = state.context.environment, state.settings
 	label.Visible = options.text ~= ""
-	if options.text == "" then return end
+	if options.text == "" then
+		if options.shadow then options.shadow.Visible = false end
+		return
+	end
 	label.Text, label.FontFace, label.TextSize = options.text, options.font, options.size
 	label.TextColor3, label.TextTransparency = options.color, 1 - options.opacity
+	label.TextStrokeColor3 = EspColor.tone(state.colors, settings.strokeCol)
 	local outline = settings.textOutline == false and 1 or EspBox.quantize(1 - options.opacity * math.clamp((tonumber(settings.textOutlineAlpha) or 60) / 100, 0, 1))
-	label.TextStrokeTransparency = outline
+	label.TextStrokeTransparency = EspLabel.stroke(state, label, options.opacity) and 1 or outline
 	label.Position = environment.UDim2.fromOffset(options.x, options.y)
 	label.Size = environment.UDim2.fromOffset(options.width, options.height)
+	EspLabel.gradient(state, label, options.color, options.roleColor)
+	if options.shadow then EspLabel.shadow(state, options) end
 end
 
 function EspLabel.name(state, labels, player, rectangle, infoY, style)
@@ -26883,25 +27040,37 @@ function EspLabel.name(state, labels, player, rectangle, infoY, style)
 	local main, handle = EspText.name(state.text, player, settings.nameMode)
 	main = EspText.case(state.text, main, settings.nameCase)
 	if handle ~= "" then handle = EspText.case(state.text, handle, settings.nameCase) end
-	local available = math.max(1, style.limit - 4)
+	local padX, padY = settings.plate == true and 5 or 2, settings.plate == true and 2 or 0
+	local available = math.max(1, style.limit - padX * 2)
 	local nameWidth, nameHeight = EspLabel.measure(state, labels, "name", main, style.nameSize, style.metricFont, available)
 	local handleWidth, handleHeight = 0, 0
 	if handle ~= "" then handleWidth, handleHeight = EspLabel.measure(state, labels, "handle", handle, style.infoSize, style.metricFont, available) end
-	local width, height = math.min(style.limit, math.max(nameWidth, handleWidth) + 4), nameHeight + handleHeight
+	local width, height = math.min(style.limit, math.max(nameWidth, handleWidth) + padX * 2), nameHeight + handleHeight + padY * 2
 	local y = rectangle.y - (tonumber(settings.nameOffset) or 3) - height
 	if settings.namePos == "Below" then y = infoY end
 	local placed = EspLabel.position(state, labels.top, rectangle, width, height, y)
-	labels.top.BackgroundColor3 = EspColor.tone(state.colors, settings.plateColour)
-	labels.top.BackgroundTransparency = 1
+	EspLabel.card(state, labels, style)
 	local weights = environment.Enum.FontWeight
 	local font = EspLabel.font(state, settings.textFont, weights[settings.nameWeight or "SemiBold"] or weights.SemiBold)
 	EspLabel.text(state, labels.name, {text = main, font = font, size = style.nameSize, color = style.nameColor,
-		opacity = style.opacity, x = 2, y = 0, width = math.max(1, width - 4), height = nameHeight})
+		opacity = style.opacity, x = padX, y = padY, width = math.max(1, width - padX * 2), height = nameHeight,
+		roleColor = style.roleColor, shadow = labels.nameShadow})
 	EspLabel.text(state, labels.handle, {text = handle, font = EspLabel.font(state, settings.textFont, weights.Medium),
-		size = style.infoSize, color = style.infoColor, opacity = style.opacity, x = 2, y = nameHeight,
-		width = math.max(1, width - 4), height = handleHeight})
+		size = style.infoSize, color = style.infoColor, opacity = style.opacity, x = padX, y = padY + nameHeight,
+		width = math.max(1, width - padX * 2), height = handleHeight, roleColor = style.roleColor,
+		shadow = labels.handleShadow})
 	if settings.namePos == "Below" then return placed + height + 2 end
 	return infoY
+end
+
+function EspLabel.infoCard(state, labels, style)
+	local settings, environment = state.settings, state.context.environment
+	labels.bottom.BackgroundTransparency = 1
+	if settings.infoBg ~= true then return end
+	local alpha = math.clamp((tonumber(settings.infoBgAlpha) or 55) / 100, 0, 1) * style.opacity
+	labels.bottom.BackgroundColor3 = EspColor.tone(state.colors, settings.plateColour)
+	labels.bottom.BackgroundTransparency = EspBox.quantize(1 - alpha)
+	labels.infoRound.CornerRadius = environment.UDim.new(0, math.clamp(tonumber(settings.plateRadius) or 5, 0, 12))
 end
 
 function EspLabel.info(state, labels, rectangle, infoY, data, style)
@@ -26909,6 +27078,8 @@ function EspLabel.info(state, labels, rectangle, infoY, data, style)
 	local scale = math.clamp(rectangle.h / 110, 0.75, 1)
 	local textSize = math.max(math.floor((style.infoSize + 1) * scale + 0.5), 9)
 	local iconSize, gap = math.max(math.floor((style.infoSize + 4) * scale + 0.5), 11), math.max(math.floor(5 * scale + 0.5), 3)
+	local fontName = settings.infoFont ~= "Same" and settings.infoFont or settings.textFont
+	local metricFont = fontName == settings.textFont and style.metricFont or EspLabel.metricFont(state, fontName)
 	local entries = {}
 	if data.ghostTag then
 		if not labels.ghost then labels.ghost = labels.createLabel(labels.bottom, "ghost") end
@@ -26936,31 +27107,62 @@ function EspLabel.info(state, labels, rectangle, infoY, data, style)
 		if settings.infoCase == "UPPER" then distance = EspText.upper(state.text, distance) end
 		table.insert(entries, {kind = "distance", text = distance, color = style.infoColor})
 	end
-	local total, height = 0, 0
+	local layout = settings.infoLayout or "Under Box"
+	local vertical = layout == "Side Flags" or layout == "Stacked"
+	local total, height, widest = 0, 0, 0
 	for index, entry in entries do
 		if entry.text then
-			entry.width, entry.height = EspLabel.measure(state, labels, entry.kind, entry.text, textSize, style.metricFont, style.limit)
+			entry.width, entry.height = EspLabel.measure(state, labels, entry.kind, entry.text, textSize, metricFont, style.limit)
 			if entry.padding then entry.width = math.min(entry.width + entry.padding, style.limit) end
 		end
 		if entry.icon then entry.width, entry.height = iconSize, iconSize end
-		total += entry.width + (index > 1 and gap or 0)
-		height = math.max(height, entry.height)
+		widest = math.max(widest, entry.width)
+		if vertical then
+			height += entry.height + (index > 1 and gap or 0)
+		else
+			total += entry.width + (index > 1 and gap or 0)
+			height = math.max(height, entry.height)
+		end
 	end
+	if vertical then total = widest end
 	labels.role.Visible, labels.distance.Visible, labels.weaponText.Visible = false, false, false
 	labels.weapon.Visible, labels.weaponShadow.Visible = false, false
 	if labels.ghost then labels.ghost.Visible = false end
 	if total <= 0 or height <= 0 then labels.bottom.Visible = false; return end
-	EspLabel.position(state, labels.bottom, rectangle, total, height, infoY - 1)
-	local x = 0
+	local padX, padY = settings.infoBg == true and 4 or 0, settings.infoBg == true and 2 or 0
+	if layout == "Side Flags" then
+		local x = math.clamp(rectangle.x + rectangle.w + 6, 4, math.max(4, state.viewport.X - 4 - total - padX * 2))
+		local y = math.clamp(rectangle.y, 4, math.max(4, state.viewport.Y - 4 - height - padY * 2))
+		labels.bottom.Position = environment.UDim2.fromOffset(math.floor(x + 0.5), math.floor(y + 0.5))
+		labels.bottom.Size = environment.UDim2.fromOffset(total + padX * 2, height + padY * 2)
+		labels.bottom.Visible = true
+	else
+		EspLabel.position(state, labels.bottom, rectangle, total + padX * 2, height + padY * 2, infoY - 1)
+	end
+	EspLabel.infoCard(state, labels, style)
+	local x, y = padX, padY
 	for _, entry in entries do
-		local y = math.floor((height - entry.height) * 0.5 + 0.5)
-		if entry.text then
-			local label = labels[entry.kind]
-			EspLabel.text(state, label, {text = entry.text, font = EspLabel.font(state, settings.textFont, environment.Enum.FontWeight.SemiBold),
-				size = textSize, color = entry.color, opacity = style.opacity, x = x, y = y, width = entry.width, height = entry.height})
+		if vertical then
+			local offset = math.floor((total - entry.width) * 0.5 + 0.5)
+			if entry.text then
+				local label = labels[entry.kind]
+				EspLabel.text(state, label, {text = entry.text, font = EspLabel.font(state, fontName, environment.Enum.FontWeight.SemiBold),
+					size = textSize, color = entry.color, opacity = style.opacity, x = x + offset, y = y,
+					width = entry.width, height = entry.height})
+			end
+			if entry.icon then EspLabel.icon(state, labels, entry, style.opacity, x + offset, y) end
+			y += entry.height + gap
+		else
+			local offset = math.floor((height - entry.height) * 0.5 + 0.5)
+			if entry.text then
+				local label = labels[entry.kind]
+				EspLabel.text(state, label, {text = entry.text, font = EspLabel.font(state, fontName, environment.Enum.FontWeight.SemiBold),
+					size = textSize, color = entry.color, opacity = style.opacity, x = x, y = padY + offset,
+					width = entry.width, height = entry.height})
+			end
+			if entry.icon then EspLabel.icon(state, labels, entry, style.opacity, x, padY + offset) end
+			x += entry.width + gap
 		end
-		if entry.icon then EspLabel.icon(state, labels, entry, style.opacity, x, y) end
-		x += entry.width + gap
 	end
 end
 
@@ -26993,6 +27195,7 @@ function EspLabel.update(state, player, rectangle, data)
 		metricFont = EspLabel.metricFont(state, settings.textFont)}
 	style.nameColor = settings.textMatch and data.color or EspColor.tone(state.colors, settings.nameColour)
 	style.infoColor = settings.textMatch and data.color or EspColor.tone(state.colors, settings.infoColour)
+	style.roleColor = data.roleColor
 	local infoY = EspLabel.name(state, labels, player, rectangle, rectangle.y + rectangle.h + 5, style)
 	EspLabel.info(state, labels, rectangle, infoY, data, style)
 end
@@ -27376,6 +27579,95 @@ function EspHead.look(state, object, head, color, alpha, camera)
 	local width = (tonumber(settings.lookThick or 1.5) or 1) * (settings.lineScale or 100) / 100 * (state.boxContext.lineWidthFactor or 1)
 	local tint = EspColor.ink(state.colors, settings.lookColMode, settings.lookCol, color)
 	EspLine.draw(state.boxContext, object.look, {from = from, to = to, color = tint, width = width, alpha = alpha, outline = settings.outline})
+end
+
+local EspHealth = {}
+
+function EspHealth.create(state, object)
+	local environment = state.context.environment
+	local holder = object.frame(object.layer, "Health", 4)
+	local track = object.make("Frame", {Name = "HealthTrack", BackgroundColor3 = state.colors.black,
+		BorderSizePixel = 0, ZIndex = 4}, holder)
+	local fill = object.make("Frame", {Name = "HealthFill", BackgroundColor3 = state.colors.white, BorderSizePixel = 0,
+		AnchorPoint = environment.Vector2.new(0, 1), Position = environment.UDim2.fromScale(0, 1), ZIndex = 5}, holder)
+	object.health, object.healthTrack, object.healthFill = holder, track, fill
+	object.healthGradient = object.make("UIGradient", {Rotation = 90}, fill)
+	object.healthStroke = object.stroke(track, 1)
+	return holder
+end
+
+function EspHealth.hide(object)
+	if object.health then object.health.Visible = false end
+end
+
+function EspHealth.draw(state, object, rectangle, humanoid, alpha, delta)
+	local settings, environment = state.settings, state.context.environment
+	if not settings.health then EspHealth.hide(object); return end
+	local holder = object.health
+	if not holder or not holder.Parent then holder = EspHealth.create(state, object) end
+	local maximum = math.max(tonumber(humanoid.MaxHealth) or 100, 1)
+	local target = math.clamp((tonumber(humanoid.Health) or 0) / maximum, 0, 1)
+	local ratio = target
+	if settings.smoothHealth then
+		if object.hpRatio then
+			ratio = object.hpRatio + (target - object.hpRatio) * (1 - math.exp(-12 * math.clamp(delta or 0, 0, 0.1)))
+			if math.abs(target - ratio) > 0.6 then ratio = target end
+		end
+		object.hpRatio = ratio
+	else
+		object.hpRatio = target
+	end
+	local thickness = math.max(1, math.floor((tonumber(settings.barThickness) or 2) * (settings.lineScale or 100) / 100 + 0.5))
+	local gap = math.max(0, math.floor(tonumber(settings.barGap) or 0))
+	local left = settings.healthPosition ~= "Right"
+	local x = left and rectangle.x - gap - thickness or rectangle.x + rectangle.w + gap
+	local height = math.max(4, rectangle.h)
+	holder.Position = environment.UDim2.fromOffset(math.floor(x + 0.5), rectangle.y)
+	holder.Size = environment.UDim2.fromOffset(thickness, height)
+	holder.Visible = true
+	local fill, gradient = object.healthFill, object.healthGradient
+	fill.Size = environment.UDim2.new(1, 0, ratio, 0)
+	fill.BackgroundTransparency = EspBox.quantize(1 - alpha)
+	gradient.Enabled = settings.healthStyle == "Gradient"
+	if gradient.Enabled then
+		fill.BackgroundColor3 = state.colors.white
+		local key = EspColor.key(settings.healthLow) * 16777216 + EspColor.key(settings.healthHigh)
+		if object.healthKey ~= key then
+			object.healthKey = key
+			gradient.Color = environment.ColorSequence.new(EspColor.health(state.colors, 1), EspColor.health(state.colors, 0))
+		end
+	else
+		fill.BackgroundColor3 = EspColor.health(state.colors, ratio)
+	end
+	object.healthTrack.BackgroundTransparency = EspBox.quantize(1 - alpha * 0.35)
+	local stroke = object.healthStroke
+	stroke.Enabled = settings.outline == true
+	stroke.Transparency = stroke.Enabled and EspBox.quantize(1 - alpha * math.clamp((settings.outlineAlpha or 65) / 100, 0, 1)) or 1
+	if stroke.Enabled then stroke.Color = settings.outlineCol or state.colors.black end
+	local value = object.healthValue
+	if not settings.healthNum then
+		if value then value.Visible = false end
+		return
+	end
+	local textSize = math.max(8, math.floor((tonumber(settings.infoSize) or 10) * (settings.textScale or 100) / 100 + 0.5))
+	if not value or not value.Parent then
+		value = object.make("TextLabel", {Name = "HealthValue", BackgroundTransparency = 1, BorderSizePixel = 0,
+			RichText = false, TextScaled = false, TextWrapped = false, Text = "",
+			TextYAlignment = environment.Enum.TextYAlignment.Center, ZIndex = 5}, holder)
+		object.healthValue = value
+	end
+	value.AnchorPoint = left and environment.Vector2.new(1, 0.5) or environment.Vector2.new(0, 0.5)
+	value.Position = environment.UDim2.fromOffset(left and -3 or thickness + 3, math.floor(height * 0.5))
+	value.Size = environment.UDim2.fromOffset(34, math.max(12, math.min(textSize + 4, height)))
+	value.TextXAlignment = left and environment.Enum.TextXAlignment.Right or environment.Enum.TextXAlignment.Left
+	value.Text = tostring(math.floor(target * 100 + 0.5))
+	value.TextColor3 = EspColor.health(state.colors, target)
+	value.TextTransparency = EspBox.quantize(1 - alpha)
+	value.TextSize = textSize
+	value.FontFace = EspLabel.font(state, settings.textFont, environment.Enum.FontWeight.SemiBold)
+	value.TextStrokeTransparency = settings.textOutline == false and 1
+		or EspBox.quantize(1 - alpha * math.clamp((tonumber(settings.textOutlineAlpha) or 60) / 100, 0, 1))
+	value.Visible = true
 end
 
 local EspChams = {}
@@ -27890,6 +28182,266 @@ function EspChams.apply(state, options)
 	highlight.Enabled = true
 end
 
+local EspLights = {}
+local ESP_LIGHT_TEXTURES = {
+	sparkle = "rbxassetid://14590086212", glow = "rbxassetid://12781803086",
+	soft = "rbxassetid://1075864321", dot = "rbxassetid://16512006463",
+}
+local ESP_LIGHT_STYLES = {
+	Sparkles = {texture = "sparkle", size = 0.6, speed = {1.5, 4}, lifetime = {0.6, 1.1}, spread = 180, rotation = true, brightness = 2},
+	Glow = {texture = "glow", size = 2.4, speed = {0.2, 0.8}, lifetime = {0.8, 1.4}, spread = 90, brightness = 1.5},
+	Embers = {texture = "dot", size = 0.5, speed = {2, 5}, lifetime = {0.5, 1}, spread = 120, acceleration = 4, brightness = 3},
+	Rising = {texture = "soft", size = 1, speed = {3, 6}, lifetime = {0.7, 1.2}, spread = 40, acceleration = 9, brightness = 2},
+	Orbit = {texture = "sparkle", size = 0.7, speed = {0.2, 0.5}, lifetime = {0.9, 1.6}, spread = 360, rotation = true, rotSpeed = 160, brightness = 2},
+}
+
+function EspLights.folder(state)
+	local folder = state.lightFolder
+	if folder and folder.Parent then return folder end
+	local environment = state.context.environment
+	folder = environment.Instance.new("Folder")
+	folder.Name, folder.Parent = "PulseESPLights", state.context.workspace
+	state.lightFolder = folder
+	return folder
+end
+
+function EspLights.part(environment, parent, name)
+	local part = environment.Instance.new("Part")
+	part.Name, part.Anchored, part.CanCollide = name, true, false
+	part.CanQuery, part.CanTouch, part.CastShadow = false, false, false
+	part.Transparency, part.Size = 1, environment.Vector3.new(1, 1, 1)
+	part.Parent = parent
+	return part
+end
+
+function EspLights.ring(environment, parent, name)
+	local part = EspLights.part(environment, parent, name)
+	part.Size = environment.Vector3.new(4, 0.05, 4)
+	local surface = environment.Instance.new("SurfaceGui")
+	surface.Name, surface.Face = "RingGui", environment.Enum.NormalId.Top
+	surface.SizingMode, surface.CanvasSize = environment.Enum.SurfaceGuiSizingMode.FixedSize, environment.Vector2.new(200, 200)
+	surface.LightInfluence = 0
+	surface.Parent = part
+	local frame = environment.Instance.new("Frame")
+	frame.Name, frame.AnchorPoint = "Ring", environment.Vector2.new(0.5, 0.5)
+	frame.Position, frame.Size = environment.UDim2.fromScale(0.5, 0.5), environment.UDim2.fromScale(1, 1)
+	frame.BackgroundTransparency, frame.BorderSizePixel = 1, 0
+	frame.Parent = surface
+	local corner = environment.Instance.new("UICorner")
+	corner.CornerRadius = environment.UDim.new(1, 0)
+	corner.Parent = frame
+	local stroke = environment.Instance.new("UIStroke")
+	stroke.Thickness, stroke.ApplyStrokeMode = 6, environment.Enum.ApplyStrokeMode.Border
+	stroke.Parent = frame
+	return {part = part, stroke = stroke}
+end
+
+function EspLights.beam(environment, parent)
+	local part = EspLights.part(environment, parent, "BeamBase")
+	local from, to = environment.Instance.new("Attachment"), environment.Instance.new("Attachment")
+	from.Name, to.Name = "BeamFrom", "BeamTo"
+	from.Position, to.Position = environment.Vector3.new(0, 1.5, 0), environment.Vector3.new(0, 80, 0)
+	from.Parent, to.Parent = part, part
+	local beam = environment.Instance.new("Beam")
+	beam.Name, beam.Attachment0, beam.Attachment1 = "SkyBeam", from, to
+	beam.FaceCamera, beam.LightEmission, beam.LightInfluence = true, 1, 0
+	beam.Texture, beam.TextureLength, beam.TextureSpeed = ESP_LIGHT_TEXTURES.soft, 1.5, 0.5
+	beam.Width0, beam.Width1 = 1.4, 3.2
+	beam.Transparency = environment.NumberSequence.new({environment.NumberSequenceKeypoint.new(0, 0.2),
+		environment.NumberSequenceKeypoint.new(1, 1)})
+	beam.Enabled = false
+	beam.Parent = from
+	return {part = part, beam = beam}
+end
+
+function EspLights.size(environment, first, last)
+	return environment.NumberSequence.new({environment.NumberSequenceKeypoint.new(0, first),
+		environment.NumberSequenceKeypoint.new(1, last)})
+end
+
+function EspLights.particles(environment, parent)
+	local attachment = environment.Instance.new("Attachment")
+	attachment.Name, attachment.Position = "Sparkles", environment.Vector3.new(0, 0, 0)
+	attachment.Parent = parent
+	local emitter = environment.Instance.new("ParticleEmitter")
+	emitter.Name, emitter.Enabled = "ESPSparkles", false
+	emitter.LightEmission, emitter.LightInfluence = 1, 0
+	emitter.Rate = 14
+	emitter.Speed = environment.NumberRange.new(1.5, 4)
+	emitter.Lifetime = environment.NumberRange.new(0.6, 1.1)
+	emitter.SpreadAngle = environment.Vector2.new(180, 180)
+	emitter.Size = EspLights.size(environment, 0.6, 0)
+	emitter.Parent = attachment
+	return {attachment = attachment, emitter = emitter}
+end
+
+function EspLights.style(state, record, name)
+	local environment = state.context.environment
+	local spec = ESP_LIGHT_STYLES[name] or ESP_LIGHT_STYLES.Sparkles
+	local emitter = record.particles.emitter
+	emitter.Texture = ESP_LIGHT_TEXTURES[spec.texture] or ESP_LIGHT_TEXTURES.sparkle
+	emitter.Speed, emitter.Lifetime = environment.NumberRange.new(spec.speed[1], spec.speed[2]),
+		environment.NumberRange.new(spec.lifetime[1], spec.lifetime[2])
+	emitter.SpreadAngle = environment.Vector2.new(spec.spread, spec.spread)
+	emitter.Size = EspLights.size(environment, spec.size, 0)
+	emitter.Brightness = spec.brightness or 2
+	emitter.Rotation = environment.NumberRange.new(0, spec.rotation and 360 or 0)
+	emitter.RotSpeed = environment.NumberRange.new(spec.rotSpeed and -spec.rotSpeed or 0, spec.rotSpeed or 0)
+	emitter.Acceleration = environment.Vector3.new(0, spec.acceleration or 0, 0)
+	record.style = name
+end
+
+function EspLights.trail(environment, parent)
+	local first, second = environment.Instance.new("Attachment"), environment.Instance.new("Attachment")
+	first.Name, second.Name = "TrailA", "TrailB"
+	first.Position, second.Position = environment.Vector3.new(0.6, 0, 0), environment.Vector3.new(-0.6, 0, 0)
+	first.Parent, second.Parent = parent, parent
+	local trail = environment.Instance.new("Trail")
+	trail.Name, trail.Attachment0, trail.Attachment1 = "ESPTrail", first, second
+	trail.Texture, trail.Lifetime = ESP_LIGHT_TEXTURES.soft, 0.8
+	trail.WidthScale = environment.NumberSequence.new(1)
+	trail.Enabled = false
+	trail.Parent = parent
+	return {trail = trail, first = first, second = second}
+end
+
+function EspLights.create(state, player, character)
+	local environment = state.context.environment
+	local folder = EspLights.folder(state)
+	local record = {player = player, character = character}
+	record.base = EspLights.part(environment, folder, "Base")
+	record.light = environment.Instance.new("PointLight")
+	record.light.Name, record.light.Shadows, record.light.Enabled = "ESPLight", false, false
+	record.light.Parent = record.base
+	record.ground, record.sonar = EspLights.ring(environment, folder, "GroundRing"), EspLights.ring(environment, folder, "SonarRing")
+	record.beam = EspLights.beam(environment, folder)
+	record.particles = EspLights.particles(environment, record.base)
+	record.trail = EspLights.trail(environment, record.base)
+	return record
+end
+
+function EspLights.drop(state, player)
+	local record = state.lights[player]
+	if not record then return end
+	state.lights[player] = nil
+	for _, object in {record.base, record.ground.part, record.sonar.part, record.beam.part} do
+		pcall(function() object:Destroy() end)
+	end
+end
+
+function EspLights.clear(state)
+	for player in state.lights do EspLights.drop(state, player) end
+	if state.lightFolder then
+		pcall(function() state.lightFolder:Destroy() end)
+		state.lightFolder = nil
+	end
+end
+
+function EspLights.target(settings, role)
+	local mode = settings.fxTargets
+	if not mode or mode == "All" then return true end
+	return mode == role
+end
+
+function EspLights.apply(state, options)
+	local settings, player = state.settings, options.player
+	if not settings.lights then EspLights.drop(state, player); return end
+	local character, root = options.character, options.root
+	if not character or not root then EspLights.drop(state, player); return end
+	if not EspLights.target(settings, options.role) then EspLights.drop(state, player); return end
+	local record = state.lights[player]
+	if not record or record.character ~= character then
+		if record then EspLights.drop(state, player) end
+		record = EspLights.create(state, player, character)
+		state.lights[player] = record
+	end
+
+	local environment = state.context.environment
+	local now = environment.os.clock()
+	local color = options.color or state.colors.white
+	local alpha = math.clamp(options.alpha or 1, 0.05, 1)
+	local position = root.Position
+	record.base.CFrame = environment.CFrame.new(position.X, position.Y + 1.5, position.Z)
+	record.beam.part.CFrame = environment.CFrame.new(position)
+	local _, bottom = EspProjection.bounds(state.projection, character, root)
+	local feet = position.Y + (bottom or -3) + 0.06
+	local ringSize = math.clamp(tonumber(settings.ringSize) or 2.3, 0.5, 10) * 2
+
+	local ground = record.ground
+	ground.part.CFrame = environment.CFrame.new(position.X, feet, position.Z)
+	ground.part.Size = environment.Vector3.new(ringSize, 0.05, ringSize)
+	ground.stroke.Color = color
+	ground.stroke.Transparency = settings.groundRing and math.clamp(1 - alpha * 0.7, 0, 1) or 1
+
+	local sonar = record.sonar
+	if settings.sonarPulse then
+		record.sonarAt = record.sonarAt or now
+		local progress = ((now - record.sonarAt) % 1.6) / 1.6
+		local size = ringSize * (1 + progress * 4)
+		sonar.part.CFrame = environment.CFrame.new(position.X, feet + 0.02, position.Z)
+		sonar.part.Size = environment.Vector3.new(size, 0.05, size)
+		sonar.stroke.Color = color
+		sonar.stroke.Transparency = math.clamp(progress + (1 - alpha) * 0.5, 0, 1)
+	else
+		record.sonarAt = nil
+		sonar.stroke.Transparency = 1
+	end
+
+	local light = record.light
+	light.Enabled = settings.auraLight == true
+	if light.Enabled then
+		light.Color = color
+		light.Range = math.clamp(tonumber(settings.lightRange) or 14, 1, 60)
+		local brightness = math.clamp(tonumber(settings.lightBrightness) or 2.5, 0, 20)
+		if settings.lightPulse then brightness *= 0.75 + 0.25 * math.sin(now * 3 + player.UserId % 89 * 0.4) end
+		light.Brightness = brightness * alpha
+	end
+
+	local beam = record.beam.beam
+	beam.Enabled = settings.skyBeam == true or settings.murderBeam == true and options.role == "Murderer"
+	if beam.Enabled then
+		if record.beamColor ~= color then
+			record.beamColor = color
+			beam.Color = environment.ColorSequence.new(color)
+		end
+		beam.Transparency = environment.NumberSequence.new({environment.NumberSequenceKeypoint.new(0, math.clamp(1 - alpha * 0.6, 0, 1)),
+			environment.NumberSequenceKeypoint.new(1, 1)})
+	end
+
+	local emitter = record.particles.emitter
+	local sparkleOn = settings.sparkles == true
+	emitter.Enabled = sparkleOn
+	if sparkleOn then
+		local styleName = settings.sparkleStyle or "Sparkles"
+		if record.style ~= styleName then EspLights.style(state, record, styleName) end
+		emitter.Rate = math.clamp(tonumber(settings.sparkleRate) or 14, 1, 120) * alpha
+		if record.particleColor ~= color then
+			record.particleColor = color
+			emitter.Color = environment.ColorSequence.new(color)
+		end
+	end
+
+	local trail = record.trail.trail
+	trail.Enabled = settings.trail == true
+	if trail.Enabled then
+		local style = settings.trailStyle or "Fade"
+		trail.Lifetime = math.clamp(tonumber(settings.trailLife) or 0.8, 0.1, 3)
+		trail.WidthScale = environment.NumberSequence.new(math.clamp(tonumber(settings.trailWidth) or 1, 0.1, 5))
+		local trailColor = color
+		if style == "Rainbow" then trailColor = environment.Color3.fromHSV(now * 0.15 % 1, 0.7, 1) end
+		if record.trailColor ~= trailColor then
+			record.trailColor = trailColor
+			trail.Color = environment.ColorSequence.new(trailColor)
+		end
+		if record.trailStyle ~= style then
+			record.trailStyle = style
+			trail.Transparency = environment.NumberSequence.new({environment.NumberSequenceKeypoint.new(0, 0.35),
+				environment.NumberSequenceKeypoint.new(1, 1)})
+			pcall(function() trail.Brightness = style == "Glow" and 1 or 0.5 end)
+		end
+	end
+end
+
 local EspRadar = {}
 local ESP_ARROW_ASSETS = {
 	fill = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAADKklEQVR42u3dL1BiURTHccexOAZng2OiSHEMjsGhSJHiUKRIkSJJihQpazKtZSmSSCQtmkgkGolEIrGJtImkxZmzj/Eyssif9+fee+6973dmvs2Z97yfDSy8g2tEtIb4wiEAAAAIAABAAAAAAgAAEAAAYFNbIgAwdScCAEMbXn9FGwDQX4W+pgIA/Q2nAIYA0FuZvk8ZAPoazAEYAEBPJVo8JQCor78EoA8AtRVp9RQBoK6eD4AeANRUIP9TAID8ugEAugCQW56CTx4A8uqEAOgAQE45Cj85AESvHQGgDYBoZSn6ZAEQvpYEgBYAwpUheZMBQPCaEgGaAAhWmuRPGgD+e1UA8AoAf6VI3aQAsLpnhQDPAFjeEamfIwAsrqEBoAGA+R2QvjkAwPfqGgHqAPi/JOmfJAC+qjEA1ADwWYL4JgEAoiojQDXuALteH4wAH+IeYgvwQPzzEFeAH15vBgC8iXuJHcA9mTP3cQMYL9aNDAIYcS37cS7XmTZ3cQGYLNeZNizLftzLdaZNJQ4AQ4MBhq4DlMn8KbsMMLAAYOAqQInsmZKLAH2LAPquARTJvim6BNCzEKDnCkCB7J2CCwBdiwG6tgPkyf7J2wzQcQCgYytAjtyZnI0AbQ0H8yhSPW3bALKk/vnO/anr7Wt4rjRrE0BL0SG8eB0vue6x+BkV07IFIKPolz8NcA+niv4RZGwAaEp+BXIe4V7OJb8Sa5oOkJb4NsClxPu6lPh2SNpkgKjLdX+8rhW+MrsW1yBTlv1MWa4bfyB+q/Gt8duIDwakTAQIs1z3Tp8PRW0yfDa9Ka79TozLfpzLdb+9dgx4OntH3AtxLPtxLNeN14P2DFyP3Qu4JtUwBcDvct2T16EF3090KO6VdCz76ViuG792PrHwC2JPfPyfps4NkFzxBtaZxd/OPulsxRuLSU6A2oJPkS4cOPjZLhZ8ulfjAkjMeZTjysGDn+1qziM2CQ6A6tTzlDcxOPjZbqaec63qBtgVSw0/vdZjePiT1sUZjMIu+4W98C+v7Rgf/Gzb4kzwh9wIfz8AAQAACAAAQAAAAAIAABAAAIAAYCjAP5FhtP24QRzDAAAAAElFTkSuQmCC",
@@ -28031,6 +28583,143 @@ end
 
 function EspRadar.clear(state)
 	for player in state.radars do EspRadar.drop(state, player) end
+	if state.minimap then
+		pcall(function() state.minimap.frame:Destroy() end)
+		state.minimap = nil
+	end
+end
+
+function EspRadar.createMap(state)
+	local environment = state.context.environment
+	local parent = state.createGui()
+	local function create(class, properties, owner)
+		local object = environment.Instance.new(class)
+		for key, value in properties do object[key] = value end
+		object.Parent = owner
+		return object
+	end
+	local frame = create("Frame", {Name = "PulseMinimap", AnchorPoint = environment.Vector2.new(1, 1),
+		Position = environment.UDim2.new(1, -20, 1, -20), Size = environment.UDim2.fromOffset(180, 180),
+		BackgroundColor3 = environment.Color3.fromRGB(18, 20, 26), BackgroundTransparency = 0.4,
+		BorderSizePixel = 0, Visible = false, ZIndex = 5}, parent)
+	local corner = create("UICorner", {CornerRadius = environment.UDim.new(1, 0)}, frame)
+	local border = create("UIStroke", {Thickness = 1, Color = environment.Color3.fromRGB(255, 255, 255), Transparency = 0.45}, frame)
+	local function ring(scale)
+		local object = create("Frame", {AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.fromScale(0.5, 0.5),
+			Size = environment.UDim2.fromScale(scale, scale), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6}, frame)
+		create("UICorner", {CornerRadius = environment.UDim.new(1, 0)}, object)
+		create("UIStroke", {Thickness = 1, Color = environment.Color3.fromRGB(255, 255, 255), Transparency = 0.82}, object)
+		return object
+	end
+	local line = environment.Color3.fromRGB(255, 255, 255)
+	local crossH = create("Frame", {AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.fromScale(0.5, 0.5),
+		Size = environment.UDim2.new(1, 0, 0, 1), BackgroundColor3 = line, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 6}, frame)
+	local crossV = create("Frame", {AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.fromScale(0.5, 0.5),
+		Size = environment.UDim2.new(0, 1, 1, 0), BackgroundColor3 = line, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 6}, frame)
+	local selfDot = create("Frame", {AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.fromScale(0.5, 0.5),
+		Size = environment.UDim2.fromOffset(6, 6), BackgroundColor3 = line, BorderSizePixel = 0, ZIndex = 9}, frame)
+	create("UICorner", {CornerRadius = environment.UDim.new(1, 0)}, selfDot)
+	local map = {frame = frame, corner = corner, border = border, rings = {ring(0.66), ring(0.33)},
+		crossH = crossH, crossV = crossV, selfDot = selfDot, dots = {}, size = 180}
+	state.minimap = map
+	return map
+end
+
+function EspRadar.minimap(state)
+	local environment, settings = state.context.environment, state.settings
+	local map = state.minimap
+	if not settings.on or not settings.minimap then
+		if map then map.frame.Visible = false end
+		return
+	end
+	local player = state.context.player
+	local character = player and player.Character
+	local localRoot = character and character:FindFirstChild("HumanoidRootPart")
+	if not localRoot then
+		if map then map.frame.Visible = false end
+		return
+	end
+	if not map or not map.frame.Parent then map = EspRadar.createMap(state) end
+	local camera = state.context.workspace.CurrentCamera
+	local size = math.clamp(tonumber(settings.minimapSize) or 180, 100, 320)
+	local range = math.clamp(tonumber(settings.minimapRange) or 150, 40, 600)
+	local dotSize = math.clamp(tonumber(settings.minimapDotSize) or 5, 2, 10)
+	if map.size ~= size then map.size, map.frame.Size = size, environment.UDim2.fromOffset(size, size) end
+	local circle = settings.minimapShape ~= "Square"
+	map.corner.CornerRadius = circle and environment.UDim.new(1, 0) or environment.UDim.new(0, 8)
+	for _, ring in map.rings do ring.Visible = circle and settings.minimapRings == true end
+	map.crossH.Visible, map.crossV.Visible = settings.minimapCross == true, settings.minimapCross == true
+	map.frame.BackgroundTransparency = settings.minimapBg == true and 0.4 or 1
+	map.border.Transparency = settings.minimapBorder == true and 0.45 or 1
+	map.selfDot.Visible = settings.minimapShowSelf == true
+	local radius, center = size / 2 - 10, size / 2
+	local gone
+	for other, dot in map.dots do
+		dot.frame.Visible, dot.label.Visible = false, false
+		if not other.Parent then
+			gone = gone or {}
+			table.insert(gone, other)
+		end
+	end
+	for _, other in gone or {} do
+		local dot = map.dots[other]
+		if dot then
+			pcall(function() dot.frame:Destroy() end)
+			map.dots[other] = nil
+		end
+	end
+	local roles = state.context.roles()
+	for _, other in state.context.players:GetPlayers() do
+		if other == player then continue end
+		local otherCharacter = other.Character
+		local root = otherCharacter and otherCharacter:FindFirstChild("HumanoidRootPart")
+		local humanoid = otherCharacter and otherCharacter:FindFirstChildOfClass("Humanoid")
+		if not root or not humanoid or humanoid.Health <= 0 then continue end
+		local relative = root.Position - localRoot.Position
+		local distance = relative.Magnitude
+		local outOfRange = distance > range
+		if outOfRange and settings.minimapEdge ~= true then continue end
+		local x, z = relative.X, relative.Z
+		local rx, rz = x, z
+		if camera and settings.minimapRotate == true then
+			local look = camera.CFrame.LookVector
+			local fx, fz = look.X, look.Z
+			local flat = math.sqrt(fx * fx + fz * fz)
+			if flat > 0.001 then
+				fx, fz = fx / flat, fz / flat
+				rx, rz = x * -fz + z * fx, x * fx + z * fz
+			end
+		end
+		local scale = radius / range
+		local px, py = rx * scale, -rz * scale
+		if outOfRange then
+			local length = math.sqrt(px * px + py * py)
+			if length > radius and length > 0 then px, py = px / length * radius, py / length * radius end
+		end
+		local dot = map.dots[other]
+		if not dot then
+			local holder = environment.Instance.new("Frame")
+			holder.Name, holder.AnchorPoint, holder.BorderSizePixel = "Dot_" .. tostring(other.UserId), environment.Vector2.new(0.5, 0.5), 0
+			holder.ZIndex, holder.Parent = 8, map.frame
+			local corner = environment.Instance.new("UICorner")
+			corner.CornerRadius, corner.Parent = environment.UDim.new(1, 0), holder
+			local label = environment.Instance.new("TextLabel")
+			label.BackgroundTransparency, label.Position, label.Size = 1, environment.UDim2.new(1, 4, 0, 0), environment.UDim2.fromOffset(90, 12)
+			label.TextSize, label.Font = 10, environment.Enum.Font.GothamBold
+			label.TextXAlignment, label.TextStrokeTransparency = environment.Enum.TextXAlignment.Left, 0.7
+			label.ZIndex, label.Parent = 9, holder
+			dot = {frame = holder, label = label}
+			map.dots[other] = dot
+		end
+		local role = EspRole.of(state.role, other, roles)
+		local color = EspColor.select(state.colors, role, true, distance)
+		dot.frame.Visible, dot.frame.BackgroundColor3 = true, color
+		dot.frame.Size = environment.UDim2.fromOffset(dotSize, dotSize)
+		dot.frame.Position = environment.UDim2.fromOffset(math.floor(center + px + 0.5), math.floor(center + py + 0.5))
+		dot.label.Text, dot.label.TextColor3 = other.DisplayName, color
+		dot.label.Visible = settings.minimapNames == true
+	end
+	map.frame.Visible = true
 end
 
 local EspGhost = {}
@@ -28180,7 +28869,7 @@ function EspFeature.create(context)
 	local settings = EspSettings.create(environment, context.configuration)
 	local state = {context = context, settings = settings, role = EspRole.create(environment.os.clock),
 		projection = EspProjection.create(environment), objects = {}, labels = {}, retryAt = {}, colorHandles = {}, text = EspText.create(),
-		highlights = {}, chamStates = {}, models = {}, halos = {}, radars = {}, skipDelta = setmetatable({}, {__mode = "k"}),
+		highlights = {}, chamStates = {}, models = {}, halos = {}, radars = {}, lights = {}, skipDelta = setmetatable({}, {__mode = "k"}),
 		chamsMaterials = EspChams.materials(environment)}
 	state.createGui = function() return EspFeature.root(state) end
 	state.colors = EspColor.create(environment, settings)
@@ -28192,6 +28881,7 @@ function EspFeature.create(context)
 		if key == "chams" and not settings.chams or key == "chamsMaterial" or key == "chamsStyle" or key == "chamsShell" then
 			EspChams.clear(state)
 		end
+		if key == "lights" and not settings.lights then EspLights.clear(state) end
 	end
 	settings.stop = function() EspFeature.stop(state) end
 	globals.__pulseESP2, globals.__pulseESP2Stop = settings, settings.stop
@@ -28226,10 +28916,12 @@ function EspFeature.release(state, player)
 	EspChams.drop(state, player)
 	EspChamModel.purge(state, player)
 	EspRadar.drop(state, player)
+	EspLights.drop(state, player)
 	EspLabel.release(state, player)
 end
 
 function EspFeature.hide(state, player)
+	EspLights.drop(state, player)
 	local object = state.objects[player]
 	if not object then return end
 	object.layer.Visible = false
@@ -28240,6 +28932,7 @@ end
 
 function EspFeature.hideAll(state)
 	EspChams.clear(state)
+	EspLights.clear(state)
 	for player in state.objects do EspFeature.hide(state, player) end
 end
 
@@ -28247,6 +28940,7 @@ function EspFeature.stop(state)
 	EspGhost.stop(state)
 	pcall(EspLabel.restoreNames, state)
 	EspChams.clear(state)
+	EspLights.clear(state)
 	EspChamModel.purge(state)
 	EspChamModel.unbind(state)
 	EspRadar.clear(state)
@@ -28316,6 +29010,8 @@ function EspFeature.update(state, player, roles, camera, delta)
 		EspChams.apply(state, {player = player, character = character, role = role, seen = object.seen ~= false,
 			alpha = alpha, inView = inView, distance = distance, cameraPosition = camera.CFrame.Position})
 	end
+	EspLights.apply(state, {player = player, character = character, root = root, role = role,
+		color = color, alpha = alpha, distance = distance})
 	local rectangle = EspProjection.project(state.projection, character, root, camera, settings.boxWidth)
 	if not rectangle then
 		EspLabel.hide(state, player)
@@ -28335,6 +29031,7 @@ function EspFeature.update(state, player, roles, camera, delta)
 		if object.look then object.look.frame.Visible = false end
 		EspSkeleton.hide(object)
 		EspBox.hideSegments(object, 1)
+		EspHealth.hide(object)
 		state.boxContext.lineWidthFactor = settings.distScale and math.clamp(90 / math.max(distance, 1), 0.55, 1.6) or 1
 		EspTracer.draw(state, object, EspTracer.origin(state, camera), target, color, alpha, role)
 		object.layer.Visible = true
@@ -28350,6 +29047,7 @@ function EspFeature.update(state, player, roles, camera, delta)
 	rectangle = EspProjection.smooth(object, rectangle, camera.ViewportSize, settings.smooth, elapsed, center)
 	object.layer.Visible = true
 	EspBox.draw(state.boxContext, object, rectangle, color, alpha, player, focus)
+	EspHealth.draw(state, object, rectangle, humanoid, alpha, elapsed)
 	if rectangle.h < (EspSkeleton.perf(state) and 48 or 26) then object.skelOff = true end
 	EspSkeleton.draw(state, object, character, rectangle, color, alpha, camera)
 	EspHead.draw(state, object, parts.head or root, rectangle, color, alpha, camera)
@@ -28389,6 +29087,7 @@ function EspFeature.rememberFrame(object, options)
 end
 
 function EspFeature.step(state, delta)
+	pcall(EspRadar.minimap, state)
 	pcall(EspLabel.gameNames, state)
 	if not state.settings.on then EspFeature.hideAll(state); return end
 	local context = state.context
@@ -28525,6 +29224,17 @@ function EspFeature.boxControls(state)
 		EspFeature.dropdown(state, "boxGradStyle", "Box Gradient Style", {"Two Color", "Role Fade"})
 		EspFeature.slider(state, {field = "boxGradAngle", text = "Box Gradient Angle", min = 0, max = 360, decimals = 0, suffix = "°"})
 	end)
+	section:Group({Title = "ESP Health", Side = "Right"})
+	EspFeature.toggle(state, "health", "Health Bar", function()
+		EspFeature.dropdown(state, "healthPosition", "Position", {"Left", "Right"})
+		EspFeature.dropdown(state, "healthStyle", "Bar Style", {"Solid", "Gradient"})
+		EspFeature.slider(state, {field = "barThickness", text = "Bar Thickness", min = 1, max = 8, decimals = 0})
+		EspFeature.slider(state, {field = "barGap", text = "Bar Gap", min = 0, max = 12, decimals = 0})
+		EspFeature.toggle(state, "healthNum", "Health Value")
+		EspFeature.toggle(state, "smoothHealth", "Smooth Health")
+		EspFeature.colorpicker(state, "healthLow", "Low Health Color")
+		EspFeature.colorpicker(state, "healthHigh", "Full Health Color")
+	end)
 end
 
 function EspFeature.colorControls(state)
@@ -28566,6 +29276,7 @@ function EspFeature.lookControls(state)
 		{"opacity", "ESP Opacity", 10, 100}, {"lineScale", "Line Scale", 50, 300}, {"smooth", "Smoothing", 0, 90}} do
 		EspFeature.slider(state, {field = option[1], text = option[2], min = option[3], max = option[4], suffix = "%"})
 	end
+	EspFeature.slider(state, {field = "textScale", text = "ESP Text Scale", min = 50, max = 200, suffix = "%"})
 	EspFeature.toggle(state, "fade", "Distance Fade", function()
 		EspFeature.slider(state, {field = "fadeFrom", text = "Fade Start", min = 10, max = 95, suffix = "%"})
 	end)
@@ -28583,6 +29294,13 @@ end
 
 function EspFeature.textControls(state)
 	state.context.section:Group({Title = "ESP Text", Side = "Left"})
+	local fonts = {"GothamSSm", "Gotham", "Montserrat", "Code", "Source Sans", "Fredoka",
+		"Luckiest Guy", "Bangers", "Cartoon", "Arcade", "Sci-Fi", "Michroma", "Jura", "Sarpanch", "Oswald", "Ubuntu", "Nunito",
+		"Roboto", "Roboto Condensed", "Titillium", "Builder Sans", "Arimo", "Highway", "Denk One", "Creepster", "Permanent Marker",
+		"Kalam", "Indie Flower", "Patrick Hand", "Amatic", "Special Elite", "Grenze Gotisch", "Bodoni", "Merriweather", "Garamond",
+		"Antique", "Fantasy"}
+	local detailFonts = {"Same"}
+	for _, name in fonts do table.insert(detailFonts, name) end
 	EspFeature.toggle(state, "name", "Player Name", function()
 		EspFeature.dropdown(state, "nameMode", "Name Format", {"Display name", "Username", "Both"})
 		EspFeature.slider(state, {field = "textSize", text = "Name Size", min = 9, max = 22})
@@ -28591,6 +29309,15 @@ function EspFeature.textControls(state)
 		EspFeature.dropdown(state, "namePos", "Name Position", {"Above", "Below"})
 		EspFeature.toggle(state, "textMatch", "Colored Name")
 		EspFeature.toggle(state, "hideGameNames", "Hide Game Names")
+	end)
+	EspFeature.toggle(state, "plate", "Name Card", function()
+		EspFeature.dropdown(state, "plateStyle", "Card Style", {"Flat", "Glass", "Outline"})
+		EspFeature.colorpicker(state, "plateColour", "Card Color")
+		EspFeature.slider(state, {field = "plateAlpha", text = "Card Opacity", min = 0, max = 100, suffix = "%"})
+		EspFeature.slider(state, {field = "plateBorder", text = "Card Border", min = 0, max = 4})
+		EspFeature.slider(state, {field = "plateRadius", text = "Card Radius", min = 0, max = 16})
+		EspFeature.toggle(state, "plateGrad", "Card Gradient")
+		EspFeature.toggle(state, "textShadow", "Name Shadow")
 	end)
 	EspFeature.toggle(state, "roleText", "Role Text", function()
 		EspFeature.dropdown(state, "roleStyle", "Role Style", {"Full", "Short", "Upper"})
@@ -28601,15 +29328,26 @@ function EspFeature.textControls(state)
 	EspFeature.toggle(state, "distance", "Distance", function()
 		EspFeature.dropdown(state, "distUnit", "Distance Unit", {"Studs", "Meters"})
 	end)
-	EspFeature.dropdown(state, "textFont", "Font", {"GothamSSm", "Gotham", "Montserrat", "Code", "Source Sans", "Fredoka",
-		"Luckiest Guy", "Bangers", "Cartoon", "Arcade", "Sci-Fi", "Michroma", "Jura", "Sarpanch", "Oswald", "Ubuntu", "Nunito",
-		"Roboto", "Roboto Condensed", "Titillium", "Builder Sans", "Arimo", "Highway", "Denk One", "Creepster", "Permanent Marker",
-		"Kalam", "Indie Flower", "Patrick Hand", "Amatic", "Special Elite", "Grenze Gotisch", "Bodoni", "Merriweather", "Garamond",
-		"Antique", "Fantasy"})
+	EspFeature.dropdown(state, "textFont", "Font", fonts)
 	EspFeature.slider(state, {field = "infoSize", text = "Detail Size", min = 9, max = 20})
 	EspFeature.dropdown(state, "infoCase", "Detail Case", {"Normal", "UPPER"})
+	EspFeature.dropdown(state, "infoLayout", "Detail Layout", {"Under Box", "Side Flags", "Stacked"})
+	EspFeature.dropdown(state, "infoFont", "Detail Font", detailFonts)
+	EspFeature.toggle(state, "infoBg", "Info Background", function()
+		EspFeature.slider(state, {field = "infoBgAlpha", text = "Info Background Opacity", min = 0, max = 100, suffix = "%"})
+	end)
 	EspFeature.toggle(state, "textOutline", "Text Outline", function()
 		EspFeature.slider(state, {field = "textOutlineAlpha", text = "Text Outline Opacity", min = 0, max = 100, suffix = "%"})
+		EspFeature.slider(state, {field = "strokeSize", text = "Stroke Size", min = 0, max = 4, decimals = 1})
+		EspFeature.colorpicker(state, "strokeCol", "Stroke Color")
+	end)
+	EspFeature.toggle(state, "textGrad", "Text Gradient", function()
+		EspFeature.colorpicker(state, "textGradA", "Gradient Color 1")
+		EspFeature.colorpicker(state, "textGradB", "Gradient Color 2")
+		EspFeature.dropdown(state, "textGradStyle", "Gradient Style", {"ESP Color", "Two Color", "Role Fade"})
+		EspFeature.slider(state, {field = "textGradAngle", text = "Gradient Angle", min = 0, max = 360, suffix = "°"})
+		EspFeature.slider(state, {field = "textGradSpeed", text = "Gradient Speed", min = 0.2, max = 4, decimals = 1})
+		EspFeature.toggle(state, "textGradAnim", "Animate Gradient")
 	end)
 end
 
@@ -28660,6 +29398,20 @@ function EspFeature.tracerControls(state)
 		EspFeature.toggle(state, "arrowPulse", "Marker Pulse")
 		EspFeature.toggle(state, "arrowName", "Marker Name")
 	end)
+	EspFeature.toggle(state, "minimap", "Minimap", function()
+		EspFeature.slider(state, {field = "minimapSize", text = "Minimap Size", min = 100, max = 320})
+		EspFeature.slider(state, {field = "minimapRange", text = "Minimap Range", min = 40, max = 600, suffix = " st"})
+		EspFeature.dropdown(state, "minimapShape", "Minimap Shape", {"Circle", "Square"})
+		EspFeature.slider(state, {field = "minimapDotSize", text = "Minimap Dot Size", min = 2, max = 10})
+		EspFeature.toggle(state, "minimapRings", "Minimap Rings")
+		EspFeature.toggle(state, "minimapCross", "Minimap Cross")
+		EspFeature.toggle(state, "minimapNames", "Minimap Names")
+		EspFeature.toggle(state, "minimapRotate", "Rotate With Camera")
+		EspFeature.toggle(state, "minimapShowSelf", "Show Myself")
+		EspFeature.toggle(state, "minimapEdge", "Edge Markers")
+		EspFeature.toggle(state, "minimapBorder", "Minimap Border")
+		EspFeature.toggle(state, "minimapBg", "Minimap Background")
+	end)
 end
 
 function EspFeature.chamsControls(state)
@@ -28701,6 +29453,34 @@ function EspFeature.chamsControls(state)
 	EspFeature.toggle(state, "chamsOverlay", "Glow Overlay")
 	EspFeature.dropdown(state, "chamsAnim", "Animation", {"None", "Pulse", "Breathe", "Flow"})
 	EspFeature.toggle(state, "chamsFlash", "Flash On Sight")
+end
+
+function EspFeature.lightsControls(state)
+	local section = state.context.section
+	section:Group({Title = "ESP Lights", Side = "Left"})
+	EspFeature.toggle(state, "lights", "ESP Lights", function()
+		EspFeature.dropdown(state, "fxTargets", "FX Targets", {"All", "Murderer", "Sheriff", "Hero", "Innocent"})
+		EspFeature.toggle(state, "skyBeam", "Sky Beam")
+		EspFeature.toggle(state, "murderBeam", "Murderer Beam")
+		EspFeature.toggle(state, "groundRing", "Ground Ring", function()
+			EspFeature.slider(state, {field = "ringSize", text = "Ring Size", min = 1, max = 8, decimals = 1})
+		end)
+		EspFeature.toggle(state, "auraLight", "Aura Light", function()
+			EspFeature.slider(state, {field = "lightRange", text = "Light Range", min = 4, max = 40, decimals = 0})
+			EspFeature.slider(state, {field = "lightBrightness", text = "Light Brightness", min = 0.5, max = 10, decimals = 1})
+			EspFeature.toggle(state, "lightPulse", "Light Pulse")
+		end)
+		EspFeature.toggle(state, "sparkles", "Particles", function()
+			EspFeature.dropdown(state, "sparkleStyle", "Particle Style", {"Sparkles", "Glow", "Embers", "Rising", "Orbit"})
+			EspFeature.slider(state, {field = "sparkleRate", text = "Particle Rate", min = 2, max = 60, decimals = 0})
+		end)
+		EspFeature.toggle(state, "trail", "Movement Trail", function()
+			EspFeature.slider(state, {field = "trailLife", text = "Trail Length", min = 0.1, max = 3, decimals = 1})
+			EspFeature.slider(state, {field = "trailWidth", text = "Trail Width", min = 0.2, max = 5, decimals = 1})
+			EspFeature.dropdown(state, "trailStyle", "Trail Style", {"Fade", "Glow", "Rainbow"})
+		end)
+		EspFeature.toggle(state, "sonarPulse", "Sonar Pulse")
+	end)
 end
 
 local MurderFeature = {}
@@ -53655,6 +54435,7 @@ function PulseApplication.create(environment, parent, versions)
 	EspFeature.boxControls(esp)
 	EspFeature.textControls(esp)
 	EspFeature.chamsControls(esp)
+	EspFeature.lightsControls(esp)
 	EspFeature.tracerControls(esp)
 	EspFeature.colorControls(esp)
 	EspFeature.lookControls(esp)
