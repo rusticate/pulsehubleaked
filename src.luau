@@ -8763,7 +8763,7 @@ function ServerIdentity.install(context)
 			if not ok then fail(failure) end
 		end)
 	end})
-	section:Button({Text = "Server Hop", Callback = function() hop(false) end})
+	section:Button({Text = "Server Hop", Callback = function() hop(true) end})
 	section:Button({Text = "Join Small Server", Callback = function() hop(true) end})
 	status = section:Note({Text = "Ready"})
 	context.connect(teleport.TeleportInitFailed, function(_, result, message)
@@ -23853,8 +23853,8 @@ function FarmRuntime.installFriendHop(context)
 		hopping = true
 		environment.task.spawn(function()
 			local servers, cursor = {}, nil
-			for _ = 1, 3 do
-				local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100"
+			for _ = 1, 1 do
+				local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"
 					.. (cursor and "&cursor=" .. cursor or "")
 				local ok, body = pcall(function() return environment.game:HttpGet(url) end)
 				if not ok then break end
@@ -23868,7 +23868,8 @@ function FarmRuntime.installFriendHop(context)
 				cursor = result.nextPageCursor
 				if not cursor then break end
 			end
-			local server = #servers > 0 and servers[math.random(1, #servers)] or nil
+			table.sort(servers, function(a, b) return (a.playing or 0) < (b.playing or 0) end)
+			local server = servers[1]
 			local teleported = false
 			if server then
 				local ok = pcall(function() teleport:TeleportToPlaceInstance(environment.game.PlaceId, server.id, context.player) end)
