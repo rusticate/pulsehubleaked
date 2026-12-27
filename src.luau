@@ -8753,6 +8753,7 @@ function ServerIdentity.install(context)
 		environment.task.spawn(function()
 			local blocked = friendServers()
 			local servers = search(small, small and 1 or 3, blocked)
+			if #servers == 0 then servers = search(small, small and 1 or 3, nil) end
 			if small then table.sort(servers, function(a, b) return (a.playing or 0) < (b.playing or 0) end) end
 			local server = small and servers[1] or #servers > 0 and servers[math.random(1, #servers)]
 			if not server then
@@ -8775,13 +8776,14 @@ function ServerIdentity.install(context)
 			if #context.players:GetPlayers() <= 1 then
 				local blocked = friendServers()
 				local servers = search(false, 3, blocked)
+				if #servers == 0 then servers = search(false, 3, nil) end
 				local server = #servers > 0 and servers[math.random(1, #servers)] or nil
 				if server then
 					local ok, failure = pcall(function() teleport:TeleportToPlaceInstance(game.PlaceId, server.id, context.player) end)
 					if not ok then fail(failure) end
 				else
-					show(context.translation.tr("No servers found, try again"))
-					busy = false
+					local ok, failure = pcall(function() teleport:Teleport(game.PlaceId, context.player) end)
+					if not ok then fail(failure) end
 				end
 			else
 				local ok, failure = pcall(function()
@@ -23939,8 +23941,7 @@ function FarmRuntime.installFriendHop(context)
 		if hopping then return end
 		hopping = true
 		environment.task.spawn(function()
-			for _ = 1, 5 do
-				local blocked = friendServerIds()
+			local function collect(blocked)
 				local servers, cursor = {}, nil
 				for _ = 1, 3 do
 					local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100"
@@ -23951,24 +23952,29 @@ function FarmRuntime.installFriendHop(context)
 					if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
 					for _, server in ipairs(result.data) do
 						if server.id and server.id ~= environment.game.JobId and (server.playing or 0) < (server.maxPlayers or 99)
-							and not blocked[server.id] then
+							and not (blocked and blocked[server.id]) then
 							table.insert(servers, server)
 						end
 					end
 					cursor = result.nextPageCursor
 					if not cursor then break end
 				end
-				local server = #servers > 0 and servers[math.random(1, #servers)] or nil
-				if server then
-					local ok = pcall(function() teleport:TeleportToPlaceInstance(environment.game.PlaceId, server.id, context.player) end)
-					if ok then
-						environment.task.wait(8)
-						hopping = false
-						return
-					end
-				end
-				environment.task.wait(2)
+				return servers
 			end
+
+			local blocked = friendServerIds()
+			local servers = collect(blocked)
+			if #servers == 0 then servers = collect(nil) end
+			local server = #servers > 0 and servers[math.random(1, #servers)] or nil
+			local teleported = false
+			if server then
+				local ok = pcall(function() teleport:TeleportToPlaceInstance(environment.game.PlaceId, server.id, context.player) end)
+				teleported = ok
+			end
+			if not teleported then
+				pcall(function() teleport:Teleport(environment.game.PlaceId, context.player) end)
+			end
+			environment.task.wait(8)
 			hopping = false
 		end)
 	end
