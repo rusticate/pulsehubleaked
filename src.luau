@@ -8705,7 +8705,24 @@ function ServerIdentity.install(context)
 	local function show(message)
 		pcall(function() if status then status.Text = message end end)
 	end
-	local function search(ascending, pages)
+	local function friendServers()
+		local ids, cursor = {}, nil
+		for _ = 1, 3 do
+			local url = "offline://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Friends?sortOrder=Asc&limit=100"
+				.. (cursor and "&cursor=" .. cursor or "")
+			local ok, body = pcall(function() return game:HttpGet(url) end)
+			if not ok then break end
+			local decoded, result = pcall(function() return http:JSONDecode(body) end)
+			if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
+			for _, server in ipairs(result.data) do
+				if server.id then ids[server.id] = true end
+			end
+			cursor = result.nextPageCursor
+			if not cursor then break end
+		end
+		return ids
+	end
+	local function search(ascending, pages, blocked)
 		local servers, cursor = {}, nil
 		for _ = 1, pages do
 			local url = "offline://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder="
@@ -8715,7 +8732,8 @@ function ServerIdentity.install(context)
 			local decoded, result = pcall(function() return http:JSONDecode(body) end)
 			if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
 			for _, server in ipairs(result.data) do
-				if server.id and server.id ~= game.JobId and (server.playing or 0) < (server.maxPlayers or 99) then
+				if server.id and server.id ~= game.JobId and (server.playing or 0) < (server.maxPlayers or 99)
+					and not (blocked and blocked[server.id]) then
 					table.insert(servers, server)
 				end
 			end
@@ -8733,7 +8751,8 @@ function ServerIdentity.install(context)
 		busy = true
 		show(context.translation.tr("Searching..."))
 		environment.task.spawn(function()
-			local servers = search(small, small and 1 or 3)
+			local blocked = friendServers()
+			local servers = search(small, small and 1 or 3, blocked)
 			if small then table.sort(servers, function(a, b) return (a.playing or 0) < (b.playing or 0) end) end
 			local server = small and servers[1] or #servers > 0 and servers[math.random(1, #servers)]
 			if not server then
@@ -8753,14 +8772,23 @@ function ServerIdentity.install(context)
 		busy = true
 		show(context.translation.tr("Rejoining..."))
 		environment.task.spawn(function()
-			local ok, failure = pcall(function()
-				if #context.players:GetPlayers() <= 1 then
-					teleport:Teleport(game.PlaceId, context.player)
+			if #context.players:GetPlayers() <= 1 then
+				local blocked = friendServers()
+				local servers = search(false, 3, blocked)
+				local server = #servers > 0 and servers[math.random(1, #servers)] or nil
+				if server then
+					local ok, failure = pcall(function() teleport:TeleportToPlaceInstance(game.PlaceId, server.id, context.player) end)
+					if not ok then fail(failure) end
 				else
-					teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, context.player)
+					show(context.translation.tr("No servers found, try again"))
+					busy = false
 				end
-			end)
-			if not ok then fail(failure) end
+			else
+				local ok, failure = pcall(function()
+					teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, context.player)
+				end)
+				if not ok then fail(failure) end
+			end
 		end)
 	end})
 	section:Button({Text = "Server Hop", Callback = function() hop(false) end})
@@ -23794,6 +23822,24 @@ function FarmRuntime.installRejoin(context, api)
 		end
 		state.busy, state.msg, state.queued = true, tostring(message or ""), state.queue()
 		environment.task.spawn(function()
+			local http = environment.game:GetService("HttpService")
+			local function friendBlocked()
+				local ids, cursor = {}, nil
+				for _ = 1, 3 do
+					local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Friends?sortOrder=Asc&limit=100"
+						.. (cursor and "&cursor=" .. cursor or "")
+					local ok, body = pcall(function() return environment.game:HttpGet(url) end)
+					if not ok then break end
+					local decoded, result = pcall(function() return http:JSONDecode(body) end)
+					if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
+					for _, server in ipairs(result.data) do
+						if server.id then ids[server.id] = true end
+					end
+					cursor = result.nextPageCursor
+					if not cursor then break end
+				end
+				return ids
+			end
 			while true do
 				state.tries += 1
 				pcall(function()
@@ -23801,7 +23847,30 @@ function FarmRuntime.installRejoin(context, api)
 						context.teleport:TeleportToPlaceInstance(environment.game.PlaceId, environment.game.JobId, context.player)
 						return
 					end
-					context.teleport:Teleport(environment.game.PlaceId, context.player)
+					local blocked = friendBlocked()
+					local servers, cursor = {}, nil
+					for _ = 1, 3 do
+						local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100"
+							.. (cursor and "&cursor=" .. cursor or "")
+						local ok, body = pcall(function() return environment.game:HttpGet(url) end)
+						if not ok then break end
+						local decoded, result = pcall(function() return http:JSONDecode(body) end)
+						if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
+						for _, server in ipairs(result.data) do
+							if server.id and server.id ~= environment.game.JobId and (server.playing or 0) < (server.maxPlayers or 99)
+								and not blocked[server.id] then
+								table.insert(servers, server)
+							end
+						end
+						cursor = result.nextPageCursor
+						if not cursor then break end
+					end
+					local server = #servers > 0 and servers[math.random(1, #servers)] or nil
+					if server then
+						context.teleport:TeleportToPlaceInstance(environment.game.PlaceId, server.id, context.player)
+					else
+						context.teleport:Teleport(environment.game.PlaceId, context.player)
+					end
 				end)
 				local wait = state.tries <= 6 and 10 or (state.tries <= 12 and 30 or 60)
 				environment.task.wait(wait)
@@ -23848,36 +23917,58 @@ function FarmRuntime.installFriendHop(context)
 		return ok and res == true
 	end
 
+	local function friendServerIds()
+		local ids, cursor = {}, nil
+		for _ = 1, 3 do
+			local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Friends?sortOrder=Asc&limit=100"
+				.. (cursor and "&cursor=" .. cursor or "")
+			local ok, body = pcall(function() return environment.game:HttpGet(url) end)
+			if not ok then break end
+			local decoded, result = pcall(function() return http:JSONDecode(body) end)
+			if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
+			for _, server in ipairs(result.data) do
+				if server.id then ids[server.id] = true end
+			end
+			cursor = result.nextPageCursor
+			if not cursor then break end
+		end
+		return ids
+	end
+
 	local function hopServer()
 		if hopping then return end
 		hopping = true
 		environment.task.spawn(function()
-			local servers, cursor = {}, nil
-			for _ = 1, 3 do
-				local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100"
-					.. (cursor and "&cursor=" .. cursor or "")
-				local ok, body = pcall(function() return environment.game:HttpGet(url) end)
-				if not ok then break end
-				local decoded, result = pcall(function() return http:JSONDecode(body) end)
-				if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
-				for _, server in ipairs(result.data) do
-					if server.id and server.id ~= environment.game.JobId and (server.playing or 0) < (server.maxPlayers or 99) then
-						table.insert(servers, server)
+			for _ = 1, 5 do
+				local blocked = friendServerIds()
+				local servers, cursor = {}, nil
+				for _ = 1, 3 do
+					local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100"
+						.. (cursor and "&cursor=" .. cursor or "")
+					local ok, body = pcall(function() return environment.game:HttpGet(url) end)
+					if not ok then break end
+					local decoded, result = pcall(function() return http:JSONDecode(body) end)
+					if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
+					for _, server in ipairs(result.data) do
+						if server.id and server.id ~= environment.game.JobId and (server.playing or 0) < (server.maxPlayers or 99)
+							and not blocked[server.id] then
+							table.insert(servers, server)
+						end
+					end
+					cursor = result.nextPageCursor
+					if not cursor then break end
+				end
+				local server = #servers > 0 and servers[math.random(1, #servers)] or nil
+				if server then
+					local ok = pcall(function() teleport:TeleportToPlaceInstance(environment.game.PlaceId, server.id, context.player) end)
+					if ok then
+						environment.task.wait(8)
+						hopping = false
+						return
 					end
 				end
-				cursor = result.nextPageCursor
-				if not cursor then break end
+				environment.task.wait(2)
 			end
-			local server = #servers > 0 and servers[math.random(1, #servers)] or nil
-			local teleported = false
-			if server then
-				local ok = pcall(function() teleport:TeleportToPlaceInstance(environment.game.PlaceId, server.id, context.player) end)
-				teleported = ok
-			end
-			if not teleported then
-				pcall(function() teleport:Teleport(environment.game.PlaceId, context.player) end)
-			end
-			environment.task.wait(8)
 			hopping = false
 		end)
 	end
