@@ -3545,7 +3545,7 @@ function Configuration.defaults(versions)
 		fakepos = {on = false, mode = "Orbit", rate = 6, amp = 3, face = false},
 		xray = {on = false, strength = 0.7},
 		farm = {method = "Under Map", speed = 21, fastSpeed = 24, tpSpeed = 25, tpDelay = 3,
-			rejoin = false, zShoot = false, zKill = false, zFling = false},
+			rejoin = false, friendHop = false, zShoot = false, zKill = false, zFling = false},
 		trade = {value = false, inv = false},
 		ui = {theme = "iOS", font = "Gotham", transparency = 0, stretch = 0, size = 1, lang = "en"},
 		uis = {style = "Neon"},
@@ -17572,6 +17572,7 @@ function Translation.create()
 			["Auto Plant"] = "Автопосадка",
 			["Auto Play on Round Start"] = "Авто-музыка в начале раунда",
 			["Auto Rejoin on Kick"] = "Авто-перезаход при кике",
+			["Friend Hop"] = "Хоп при друге",
 			["Auto Sell"] = "Автопродажа",
 			["Auto Shoot Murder"] = "Авто выстрел в мардера",
 			["Auto Shoot"] = "Авто стрельба",
@@ -23834,6 +23835,86 @@ function FarmRuntime.installRejoin(context, api)
 	return state
 end
 
+function FarmRuntime.installFriendHop(context)
+	local environment = context.environment
+	local players = context.players or environment.game:GetService("Players")
+	local teleport = context.teleport or environment.game:GetService("TeleportService")
+	local http = environment.game:GetService("HttpService")
+	local hopping = false
+
+	local function isFriend(player)
+		if not player or player == context.player then return false end
+		local ok, res = pcall(function() return context.player:IsFriendsWith(player.UserId) end)
+		return ok and res == true
+	end
+
+	local function hopServer()
+		if hopping then return end
+		hopping = true
+		environment.task.spawn(function()
+			local servers, cursor = {}, nil
+			for _ = 1, 3 do
+				local url = "offline://games.roblox.com/v1/games/" .. environment.game.PlaceId .. "/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100"
+					.. (cursor and "&cursor=" .. cursor or "")
+				local ok, body = pcall(function() return environment.game:HttpGet(url) end)
+				if not ok then break end
+				local decoded, result = pcall(function() return http:JSONDecode(body) end)
+				if not decoded or type(result) ~= "table" or type(result.data) ~= "table" then break end
+				for _, server in ipairs(result.data) do
+					if server.id and server.id ~= environment.game.JobId and (server.playing or 0) < (server.maxPlayers or 99) then
+						table.insert(servers, server)
+					end
+				end
+				cursor = result.nextPageCursor
+				if not cursor then break end
+			end
+			local server = #servers > 0 and servers[math.random(1, #servers)] or nil
+			local teleported = false
+			if server then
+				local ok = pcall(function() teleport:TeleportToPlaceInstance(environment.game.PlaceId, server.id, context.player) end)
+				teleported = ok
+			end
+			if not teleported then
+				pcall(function() teleport:Teleport(environment.game.PlaceId, context.player) end)
+			end
+			environment.task.wait(8)
+			hopping = false
+		end)
+	end
+
+	local function tryHopForFriend(player)
+		if context.configuration.farm.friendHop ~= true then return end
+		if isFriend(player) then
+			pcall(function()
+				environment.game:GetService("StarterGui"):SetCore("SendNotification", {
+					Title = "Friend Hop",
+					Text = "Friend " .. tostring(player.Name) .. " joined - hopping...",
+					Duration = 4,
+				})
+			end)
+			hopServer()
+		end
+	end
+
+	players.PlayerAdded:Connect(function(player)
+		environment.task.defer(function() tryHopForFriend(player) end)
+	end)
+
+	environment.getgenv().__pulseFriendHopSet = function(enabled)
+		if not enabled then return end
+		for _, player in ipairs(players:GetPlayers()) do
+			if isFriend(player) then
+				tryHopForFriend(player)
+				break
+			end
+		end
+	end
+
+	if context.configuration.farm.friendHop == true then
+		environment.getgenv().__pulseFriendHopSet(true)
+	end
+end
+
 function FarmRuntime.tick(context, state, motion, runtime, delta)
 	local environment, globals = context.environment, context.environment.getgenv()
 	local now, tickTime = environment.os.clock(), environment.tick()
@@ -24055,6 +24136,7 @@ function FarmRuntime.install(context)
 		end)
 	end)
 	FarmRuntime.installRejoin(context, api)
+	FarmRuntime.installFriendHop(context)
 	local function active() return globals.PULSE_FARM_MM2_HEARTBEAT and globals.PULSE_FARM_MM2_VERSION == generation and context.isAlive() end
 	local mapFarm = FarmRuntime.MapFarm.install(context, active)
 	local runtime = {roundAt = 0, gunAt = 0}
@@ -24438,6 +24520,11 @@ function FarmRuntime.controls(context, api)
 	end
 	section:Toggle({Text = "Auto Farm", Default = false, Callback = api.setEnabled})
 	section:Toggle({Text = "Auto Rejoin on Kick", Default = false, Callback = function(value) settings.rejoin = not not value end})
+	section:Toggle({Text = "Friend Hop", Default = settings.friendHop == true, Callback = function(value)
+		settings.friendHop = not not value
+		local set = (context.environment.getgenv()).__pulseFriendHopSet
+		if type(set) == "function" then pcall(set, value) end
+	end})
 	for _, option in {{"Pick Up Gun", "PickGun", false}, {"Shoot Murderer on full bag", "ShootFull", false},
 		{"Auto-Respawn on full bag", "Respawn", false}, {"Avoid Murderer", "Avoid", false},
 		{"Kill all on full bag (murder role)", "KillAura", false}} do
